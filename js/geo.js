@@ -63,7 +63,9 @@
          a height to an apex, a diameter);
        - it measures a gap between two boundaries (off 0: a path's width, a ring's width);
        - one edge is split into parts that are measured separately (o.arrow: true).
-     A blank length (label '', not gold) shows "?" until its answer box takes its place. */
+     A blank length (label '', not gold) shows "?" until its answer box takes its place. Beside
+     its side, the "?" comes with a dashed line along that side (dim.ask), so it is plainly the
+     side's own question and never a "?" floating on its own. */
   const ARROW = (o, off) => o.arrow === true || off === 0 || o.extFrom != null || o.ext1 != null || o.ext2 != null;
   const FLUSH_H = 26, FLUSH_V = 14;     // px from the side to the label's centre (h) / near edge (v)
 
@@ -141,12 +143,14 @@
       if (!ARROW(o, off)) {
         const X1 = this.X(x1), X2 = this.X(x2), Ys = this.Y(y), sg = off < 0 ? -1 : 1;
         const g = S('g', { class: 'dim flush' + (o.gold ? ' gold' : '') + (blank ? ' blank' : '') }, o.parent || this.gDims);
-        const ln = S('path', { d: `M${X1} ${Ys} L${X2} ${Ys}`, class: 'dim-edge', stroke: COL.gold, opacity: 0 }, g);
+        const d = `M${X1} ${Ys} L${X2} ${Ys}`;
+        const ask = blank ? S('path', { d, class: 'dim-ask' }, g) : null;
+        const ln = S('path', { d, class: 'dim-edge', stroke: COL.gold, opacity: 0 }, g);
         const lx = (X1 + X2) / 2 + (o.labelDx || 0), ly = Ys + sg * FLUSH_H;
         const t = S('text', { x: lx, y: ly, class: 'dim-label', 'text-anchor': 'middle' }, g);
         t.textContent = blank ? '?' : label;
         // an answer box for this length sits where the label is, clear of the side
-        const dim = { id, g, line: ln, label: t, lx, ly, ax: (X1 + X2) / 2, ay: Ys + sg * 38, kind: 'h', flush: true, blank, sg };
+        const dim = { id, g, line: ln, label: t, ask, lx, ly, ax: (X1 + X2) / 2, ay: Ys + sg * 38, kind: 'h', flush: true, blank, sg };
         this.dims[id] = dim;
         return dim;
       }
@@ -175,11 +179,13 @@
         const Y1 = this.Y(y1), Y2 = this.Y(y2), Xs = this.X(x), sg = off < 0 ? -1 : 1;
         const side = o.labelSide || sg;
         const g = S('g', { class: 'dim flush' + (o.gold ? ' gold' : '') + (blank ? ' blank' : '') }, o.parent || this.gDims);
-        const ln = S('path', { d: `M${Xs} ${Y1} L${Xs} ${Y2}`, class: 'dim-edge', stroke: COL.gold, opacity: 0 }, g);
+        const d = `M${Xs} ${Y1} L${Xs} ${Y2}`;
+        const ask = blank ? S('path', { d, class: 'dim-ask' }, g) : null;
+        const ln = S('path', { d, class: 'dim-edge', stroke: COL.gold, opacity: 0 }, g);
         const lx = Xs + side * FLUSH_V, ly = (Y1 + Y2) / 2 + (o.labelDy || 0);
         const t = S('text', { x: lx, y: ly, class: 'dim-label', 'text-anchor': side < 0 ? 'end' : 'start' }, g);
         t.textContent = blank ? '?' : label;
-        const dim = { id, g, line: ln, label: t, lx, ly, ax: Xs, ay: (Y1 + Y2) / 2, kind: 'v', side, flush: true, blank };
+        const dim = { id, g, line: ln, label: t, ask, lx, ly, ax: Xs, ay: (Y1 + Y2) / 2, kind: 'v', side, flush: true, blank };
         this.dims[id] = dim;
         return dim;
       }

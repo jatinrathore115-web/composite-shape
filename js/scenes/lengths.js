@@ -19,8 +19,11 @@
   async function popDims(c, dims) {
     for (const d of dims) { gsap.set(d.g || d, { opacity: 1 }); await B.pop(d.g || d, 0.32); await c.wait(G.T.SHORT); }
   }
-  /* only the marks in `keep` stay bright and the rest dim; only(all) brings them all back */
-  const only = (all, keep) => all.forEach((d) => G.go(d.g || d, { opacity: !keep || keep.includes(d) ? 1 : 0.28, duration: 0.4 }));
+  /* only the marks in `keep` stay bright and the rest dim; only(all) brings them all back.
+     A length still waiting to be asked (its "?" still showing) steps right out instead of
+     dimming, so no faint "?" is left on the figure; it comes back with its box (ask). */
+  const waiting = (d) => d.blank && d.flush && +gsap.getProperty(d.label, 'opacity') > 0;
+  const only = (all, keep) => all.forEach((d) => G.go(d.g || d, { opacity: !keep || keep.includes(d) ? 1 : waiting(d) ? 0 : 0.28, duration: 0.4 }));
   /* trace an edge or a dotted line */
   const trace = (el, dur = 0.5) => { gsap.set(el, { opacity: 1 }); return loose(B.draw(el, dur)); };
   /* draw the eye to an answer box or a label */
@@ -32,9 +35,11 @@
   function ask(q, dim, key, word) {
     const go = () => {
       if (dim) {
+        // a "?" that stepped out does not come back for a moment before the box: it is cleared first
+        if (dim.blank && +gsap.getProperty(dim.g, 'opacity') < 0.5) gsap.set([dim.label, dim.ask].filter(Boolean), { opacity: 0 });
         G.go(dim.g, { opacity: 1, duration: 0.3 });
         if (dim.label) B.lit(dim, true);
-        if (dim.blank) G.go(dim.label, { opacity: 0, duration: 0.25 });   // the box takes the "?"'s place
+        if (dim.blank) G.go([dim.label, dim.ask].filter(Boolean), { opacity: 0, duration: 0.25 });   // the box takes the "?"'s place (and its dashes)
       }
       loose(q.show());
       q.activate();

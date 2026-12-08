@@ -8,6 +8,7 @@
   G.qs = qs;
   G.fast = qs.has('fast');          // test: everything 12x
   G.auto = qs.has('auto');          // test: interactions answer themselves
+  G.autoWrong = G.auto && qs.has('wrong') ? (+qs.get('wrong') || 3600) : 0;   // test: ...after one wrong pick at each answer box (?wrong=ms: the right pick that long after)
   G.reduced = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   G.timeScale = G.fast ? 12 : (parseFloat(qs.get('speed')) || (G.reduced ? 2 : 1));
   gsap.globalTimeline.timeScale(G.timeScale);

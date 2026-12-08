@@ -52,6 +52,8 @@
     };
     return p;
   }
+  /* the working for an answer, said as it is written in: it comes in on the first word said */
+  const sayCalc = (key, row, html, first) => UI.say(key, 'top', { at: [[first, () => loose(showCalc(row, html))]] });
   const showCalc = (row, html) => { row.calc.innerHTML = html; return G.fromTo(row.calc, { opacity: 0, x: -8 }, { opacity: 1, x: 0, duration: 0.35 }); };
   /* Ask one question: Swifty asks it (`at`: beats on its words), then its row comes in and the
      box starts to glow. Resolves with the row once it is answered. */
@@ -110,7 +112,7 @@
       const r1 = await ask(c, p, 'qSquare', [['square', () => {
         loose(G.splitColours(f)); loose(B.focus(f, ['sq'])); only(dims, [d8, dl8]); B.lit(d8); B.lit(dl8);
       }]], 'The area of the <em class="c-blue">square</em> is', { options: ['16 cm²', '64 cm²', '32 cm²'], answer: '64 cm²', hints: ['hSquare'] });
-      await showCalc(r1, '= <b>8 × 8</b>');
+      await sayCalc('w1sq', r1, '= <b>8 × 8</b>', '8');
       unlit(d8, dl8);
       await c.wait(G.T.BEAT);
 
@@ -118,7 +120,7 @@
       const r2 = await ask(c, p, 'qRect', [['rectangle', () => {
         loose(B.focus(f, ['rc'])); only(dims, [d10, d6]); B.lit(d10); B.lit(d6);
       }]], 'The area of the <em class="c-purple">rectangle</em> is', { options: ['60 cm²', '32 cm²', '16 cm²'], answer: '60 cm²', hints: ['hRect'] });
-      await showCalc(r2, '= <b>10 × 6</b>');
+      await sayCalc('w1rc', r2, '= <b>10 × 6</b>', '10');
       unlit(d10, d6);
       await c.wait(G.T.BEAT);
 
@@ -167,14 +169,14 @@
         loose(G.splitColours(f)); loose(B.focus(f, ['semi'])); only(dims, [rad, radL]);
         G.go(radL, { scale: 1.15, transformOrigin: '50% 50%', duration: 0.3, yoyo: true, repeat: 1 });
       }]], 'The area of the <em class="c-gold">semicircle</em> is', { options: ['154 cm²', '77 cm²', '22 cm²'], answer: '77 cm²', hints: ['hSemi'] });
-      await showCalc(r1, '= <b>½ × 22/7 × 7 × 7</b>');
+      await sayCalc('w2semi', r1, '= <b>½ × 22/7 × 7 × 7</b>', 'Half');
       await c.wait(G.T.BEAT);
 
       /* the rectangle */
       const r2 = await ask(c, p, 'qRect', [['rectangle', () => {
         loose(B.focus(f, ['rc'])); only(dims, [d14, dl8]); B.lit(d14); B.lit(dl8);
       }]], 'The area of the <em class="c-blue">rectangle</em> is', { options: ['112 cm²', '44 cm²', '22 cm²'], answer: '112 cm²', hints: ['hRect'] });
-      await showCalc(r2, '= <b>14 × 8</b>');
+      await sayCalc('w2rc', r2, '= <b>14 × 8</b>', '14');
       unlit(d14, dl8);
       await c.wait(G.T.BEAT);
 
@@ -330,7 +332,7 @@
         only(dims, [d20, d14]); B.lit(d20); B.lit(d14);
         loose(G.outlineGlow({ outlineEl: bigOutline, gTop: f.gTop }));
       }]], 'The area of the <em class="c-blue">big rectangle</em> is', { options: ['280 m²', '68 m²', '34 m²'], answer: '280 m²', hints: ['hRect'] });
-      await showCalc(r1, '= <b>20 × 14</b>');
+      await sayCalc('w4big', r1, '= <b>20 × 14</b>', '20');
       unlit(d20, d14);
       await c.wait(G.T.BEAT);
 
@@ -339,7 +341,7 @@
         loose(B.focus(f, ['lawn'], 0.25)); loose(B.tint(lawn, 'purple', 0.5));
         only(dims, [dIL, dIW]); B.lit(dIL); B.lit(dIW);
       }]], 'The area of the <em class="c-purple">smaller rectangle</em> is', { options: ['52 m²', '160 m²', '26 m²'], answer: '160 m²', hints: ['hRect'] });
-      await showCalc(r2, '= <b>16 × 10</b>');
+      await sayCalc('w4small', r2, '= <b>16 × 10</b>', '16');
       unlit(dIL, dIW);
       await c.wait(G.T.BEAT);
 
@@ -429,7 +431,7 @@
         only(marks, [rO, rOl]);
         G.go(rOl, { scale: 1.15, transformOrigin: '0% 50%', duration: 0.3, yoyo: true, repeat: 1 });
       }]], 'The area of the <em class="c-blue">big circle</em> is', { options: ['615.44 cm²', '87.92 cm²', '2461.76 cm²'], answer: '615.44 cm²', hints: ['hCircle'] });
-      await showCalc(r1, '= <b>3.14 × 14 × 14</b>');
+      await sayCalc('w5big', r1, '= <b>3.14 × 14 × 14</b>', '3.14');
       await c.wait(G.T.BEAT);
 
       /* the small circle */
@@ -437,7 +439,7 @@
         loose(B.focus(f, ['disc'], 0.25)); loose(B.tint(disc, 'purple', 0.5));
         only(marks, [rI, rIl]);
       }]], 'The area of the <em class="c-purple">small circle</em> is', { options: ['62.8 cm²', '314 cm²', '31.4 cm²'], answer: '314 cm²', hints: ['hCircle'] });
-      await showCalc(r2, '= <b>3.14 × 10 × 10</b>');
+      await sayCalc('w5small', r2, '= <b>3.14 × 10 × 10</b>', '3.14');
       await c.wait(G.T.BEAT);
 
       /* "Take the small circle away, to leave the ring." */

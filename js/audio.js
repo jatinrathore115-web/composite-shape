@@ -242,6 +242,7 @@
   const duckOn = () => { clearTimeout(duckT); A.duck(true); };
   const duckOff = () => { clearTimeout(duckT); duckT = setTimeout(() => A.duck(false), 450); };
 
+  const STOPPED = {};   // what stop() hands a line's finish: it did not get to the end
   const VO = (G.VO = {
     cur: null, curResolve: null, lastKey: null,
     text(key) { return (LINES[key] && LINES[key].text) || key; },
@@ -285,9 +286,10 @@
       if (window.speechSynthesis) speechSynthesis.cancel();
       clearTimeout(this.holdT);
       duckOff();
-      if (resolveIt && this.curResolve) { const r = this.curResolve; this.curResolve = null; r(); }
+      if (resolveIt && this.curResolve) { const r = this.curResolve; this.curResolve = null; r(STOPPED); }
     },
-    /* Plays a line; resolves when it has finished (or almost at once in fast mode).
+    /* Plays a line; resolves when it has finished (or almost at once in fast mode): true if it
+       was said to the end, false if it was stopped part-way (a newer line, a reply to the child).
        o.cues: [{ t, fn }], run as the line reaches each t (see above). */
     play(key, { remember = false, cues = null } = {}) {
       const line = LINES[key];
@@ -306,7 +308,7 @@
       };
       return new Promise((resolve) => {
         let done = false;
-        const finish = () => {
+        const finish = (how) => {
           if (done) return;
           done = true;
           cancelAnimationFrame(raf);
@@ -314,7 +316,7 @@
           fire(Infinity);
           duckOff();
           if (this.curResolve === finish) this.curResolve = null;
-          resolve();
+          resolve(how !== STOPPED);
         };
         const watch = () => { if (done) return; if (clock) fire(clock()); raf = requestAnimationFrame(watch); };
         this.curResolve = finish;

@@ -102,6 +102,9 @@
     if (t.duration() && !quick) await settle(t);
     return mine === lineTok;
   }
+  /* the voiced line the pill shows (or showed last): heard is false until it has been said to
+     the end, so a line a reply cut short can be said again when the pill goes back to it */
+  let pillLine = null;
   /* Swifty says a line from the heading: Swifty drops in first if not there yet (the pill takes
      the line's width before, so Swifty lands in place), then the voice and the words go together. */
   async function sayInPill(key, text, o, cues) {
@@ -117,7 +120,8 @@
     }
     if (!(await G.Flow.guard(swapLine(text, mine)))) return flush();
     const ws = instrLine.querySelectorAll('.w');
-    await G.Flow.guard(VO.play(key, { remember: true, cues: UI.wordCues(key, ws).concat(cues) }));
+    const line = (pillLine = { key, text, heard: false });
+    if (await G.Flow.guard(VO.play(key, { remember: true, cues: UI.wordCues(key, ws).concat(cues) }))) line.heard = true;
     return mine === lineTok;                               // still this line's pill
   }
   /* 'none' lines show in the pill as well, unless Swifty is on the grass or at a stage spot */
@@ -256,24 +260,34 @@
     fb.on = false; fb.id++; fb.voice = false;
     instr.classList.remove('fb');
   }
-  /* the pill goes back to the line it showed before (after ms), unless another line took it */
-  function fbBack(ms) {
+  /* The pill goes back to the line it showed before (after ms), unless another line took it.
+     again: after a wrong answer's message, a line the message cut off before it was said to the
+     end is said again in full (its words light as they are said), so the child hears what to do;
+     a line already heard comes back quietly. */
+  function fbBack(ms, again = false) {
     clearTimeout(fb.t);
     const go = () => {
       if (!fb.on) return;
       const mine = fb.tok;
       fbEnd();
       if (mine !== lineTok) return;
-      const text = fb.back, tok = ++lineTok;
+      const text = fb.back, tok = ++lineTok, line = fb.backLine;
       UI._instr = text;
-      swapLine(text, tok).then((ok) => { if (ok && text) lightAll(); });
+      const resay = again && text && line && !line.heard && line.text === text;
+      swapLine(text, tok).then((ok) => {
+        if (!ok || !text) return;
+        if (!resay) { lightAll(); return; }
+        pillLine = line;
+        VO.play(line.key, { remember: true, cues: UI.wordCues(line.key, instrLine.querySelectorAll('.w')) })
+          .then((full) => { if (full) line.heard = true; });
+      });
     };
     if (ms) fb.t = setTimeout(go, ms); else go();
   }
   async function fbSay(keys, text) {
     VO.stop(true);                         // the line being said stops: Swifty answers the child
     clearTimeout(fb.t);
-    if (!fb.on) fb.back = UI._instr;       // a message after a message still goes back to the line
+    if (!fb.on) { fb.back = UI._instr; fb.backLine = pillLine; }   // a message after a message still goes back to the line
     const id = ++fb.id, mine = ++lineTok;
     Object.assign(fb, { on: true, tok: mine, text, said: false, voice: false });
     UI._instr = text;
@@ -292,7 +306,7 @@
       fb.voice = false;
     }
     fb.said = true;
-    fbBack(FB_HOLD);
+    fbBack(FB_HOLD, true);
   }
   /* Swifty says keys (one or more voice lines, in order) as the reply to a wrong answer */
   UI.feedback = (keys) => {
@@ -300,7 +314,7 @@
     const text = keys.map((k) => VO.text(k)).join(' ');
     if (fb.on && fb.text === text) {
       if (!G.reduced) gsap.fromTo(pill, { x: 0 }, { keyframes: { x: [0, -6, 6, -4, 2, 0] }, duration: 0.42, ease: 'none', overwrite: 'auto' });
-      if (fb.said) fbBack(FB_HOLD);
+      if (fb.said) fbBack(FB_HOLD, true);
       return;
     }
     fbSay(keys, text);
@@ -454,7 +468,11 @@
       box.classList.remove('inactive');
       box.classList.add('active');
       G.Idle.arm(pointAtBox);
-      if (G.auto) setTimeout(() => { open(); setTimeout(() => opts.find((b) => b.textContent === o.answer).click(), 150); }, 200);
+      if (G.auto) {
+        const pick = (v) => { open(); setTimeout(() => opts.find((b) => v(b.textContent)).click(), 150); };
+        if (G.autoWrong) { setTimeout(() => pick((t) => t !== o.answer), 200); setTimeout(() => pick((t) => t === o.answer), G.autoWrong); }
+        else setTimeout(() => pick((t) => t === o.answer), 200);
+      }
       return api.result;
     };
     /* put the answer in without asking (a skipped question) */

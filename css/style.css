@@ -336,11 +336,13 @@ button:focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; }
 .c-blue { color: #6CC0FF; } .c-purple { color: #B9A2FF; } .c-gold { color: var(--gold); } .c-cyan { color: var(--cyan); } .c-ok { color: var(--ok); }
 .fly { position: absolute; font: 800 24px var(--fMath); color: var(--gold); pointer-events: none; z-index: 20; text-shadow: 0 0 12px rgba(255,190,69,.6); }
 .fly.k { color: var(--ok); text-shadow: 0 0 12px rgba(66,221,164,.55); }
-/* the working line in the teaching area (UI.work): the #eq chip's look, at the figure */
-#anchors > .work { position: absolute; width: max-content; display: flex; align-items: baseline; gap: 12px; padding: 10px 22px; border-radius: 14px; background: rgba(16,39,75,.9); border: 1.5px solid rgba(255,190,69,.5); box-shadow: 0 6px 22px rgba(0,0,0,.28); font: 700 28px var(--fMath); color: var(--text); white-space: nowrap; pointer-events: none; z-index: 3; }
+/* the working line in the teaching area (UI.work): no panel, just the sum written on the
+   figure, with the same dark rim as the measurement labels so it reads on any fill */
+#anchors > .work { position: absolute; width: max-content; display: flex; align-items: baseline; gap: 10px; padding: 4px 6px; font: 800 30px var(--fMath); color: var(--text); white-space: nowrap; pointer-events: none; z-index: 3;
+  -webkit-text-stroke: 6px #07132F; paint-order: stroke fill; text-shadow: 0 2px 8px rgba(4,12,36,.45); }
 .work .wt { display: inline-block; }
 .work .num { color: var(--gold); }
-.work .op { color: var(--text2); font-weight: 600; }
+.work .op { color: var(--text); }
 .work .res { color: var(--ok); }
 .work .res.ask { color: var(--text); }
 

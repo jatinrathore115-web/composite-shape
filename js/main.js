@@ -216,7 +216,6 @@
     G.current = sc.id;
     UI.progress(i / (SCENES.length - 1));
     navSync(i);
-    G.$('#btnReplay').disabled = false;
     const g = S('g', { class: 'scene', 'data-scene': sc.id }, cam);
     const c = { board: g, wait: G.wait, scene: sc, jumped: !!jumped };
     if (!sc.continuous || first) {

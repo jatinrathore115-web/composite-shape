@@ -160,6 +160,14 @@
       later(150, () => { G.Audio.sfx('confetti', { pan: 0.6 }); cannon(W + 10, HT + 12, -120); });
       later(500, () => shower(3.2, 38));
     },
+    /* a short, light moment: the two poppers only, no shower over the lesson (the completion
+       screen, where the takeaways must stay clear) */
+    pop() {
+      if (G.reduced) { shower(1.2, 14, { calm: true }); return; }
+      G.Audio.sfx('confetti', { pan: -0.6 });
+      cannon(-10, HT + 12, -60);
+      later(150, () => { G.Audio.sfx('confetti', { pan: 0.6 }); cannon(W + 10, HT + 12, -120); });
+    },
     /* fade: let the pieces dissolve (leaving the scene) instead of vanishing */
     stop(fade) {
       timers.splice(0).forEach(clearTimeout);

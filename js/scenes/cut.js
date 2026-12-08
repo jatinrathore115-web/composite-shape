@@ -81,8 +81,11 @@
         S('circle', { cx: f.X(x), cy: f.Y(y), r: 8, class: 'core' }, g);
         pts[k] = { k, g, x: f.X(x), y: f.Y(y) };
       });
+      // the points take no taps until they have appeared (on "glowing points")
       gsap.set(gPts.children, { opacity: 0 });
-      const showPoints = () => G.goFrom(gPts.children, { opacity: 0, scale: 0.3 }, { opacity: 1, scale: 1, transformOrigin: '50% 50%', duration: 0.45, stagger: 0.18, ease: 'back.out(2)' });
+      gPts.style.pointerEvents = 'none';
+      const showPoints = () => G.goFrom(gPts.children, { opacity: 0, scale: 0.3 }, { opacity: 1, scale: 1, transformOrigin: '50% 50%', duration: 0.45, stagger: 0.18, ease: 'back.out(2)',
+        onComplete: () => { gPts.style.pointerEvents = ''; } });
       const VALID = { 'corner-right': 'h', 'right-corner': 'h', 'corner-bottom': 'v', 'bottom-corner': 'v' };
       /* the hand shows a cut: from the inner corner to the right (h) or down (v) */
       const showCut = (want) => {
@@ -227,20 +230,21 @@
       await rejoin(r1);
       await c.wait(G.T.SHORT);
 
-      /* "Now try the other cut." (and how, once more) */
+      /* "Now try the other cut." */
       const other = cut1.kind === 'h' ? 'v' : 'h';
-      const still = await UI.say('tryOther', 'top');
-      touched = false;
+      await UI.say('tryOther', 'top');
       const second = loose((async () => {
         let s = await getCut(other);
         while (s.kind === cut1.kind) {
+          // the same cut again: a gentle "not quite", and the line that asks for the other one
           gsap.to(laser, { opacity: 0, duration: 0.3 });
-          loose(UI.say('tryOther', 'top'));
+          UI.wrong('tryOther');
           s = await getCut(other);
         }
         return s;
       })());
-      if (still) loose(UI.say('cutHint', 'top', { at: [['another', () => { if (!touched) showCut(other); }]] }));
+      // the student has cut once already: no demonstration of the answer now; if they are
+      // stuck, the idle hint (getCut) shows the move, gently first
       await doCut(await second);
       await UI.next();
     },
@@ -268,7 +272,7 @@
         { id: 'r2', rect: [9, 0, 6, 12], color: 'blue', label: 'Rectangle 2' },
       ], [[9, 0], [9, 6]]);
       L.dimH('t6', 9, 15, 12, -22, '6 cm'); L.dimV('l6', 0, 6, 0, -28, '6 cm'); L.dimH('b15', 0, 15, 0, 26, '15 cm');
-      R.dimV('l6', 0, 6, 0, -28, '6 cm'); R.dimH('b9', 0, 9, 0, 26, '9 cm'); R.dimH('b6', 9, 15, 0, 26, '6 cm'); R.dimV('r12', 0, 12, 15, 28, '12 cm', { ext2: 9 });
+      R.dimV('l6', 0, 6, 0, -28, '6 cm'); R.dimH('b9', 0, 9, 0, 26, '9 cm', { arrow: true }); R.dimH('b6', 9, 15, 0, 26, '6 cm', { arrow: true }); R.dimV('r12', 0, 12, 15, 28, '12 cm');
 
       /* Tap any piece, at any time: it swells a little from its own centre, its rim glows, and it
          springs back to exactly where it was. With it, the side lengths that give its area light
@@ -279,6 +283,7 @@
       const litSides = (p, on) => SIDES[p.id].forEach((d) => B.lit(d, on || held.has(d)));
       const holdSides = (p, on) => { SIDES[p.id].forEach((d) => (on ? held.add(d) : held.delete(d))); litSides(p, on); };
       const tl = new Map();     // piece -> its running pulse
+      let active = null;        // the figure whose way is being worked (the other takes no taps)
       const NAMES = { sq: 'Square, 6 cm by 6 cm', rc: 'Rectangle, 15 cm by 6 cm', r1: 'Rectangle 1, 9 cm by 6 cm', r2: 'Rectangle 2, 6 cm by 12 cm' };
       const restack = (f) => { if (![...tl.keys()].some((q) => f.parts[q.id] === q)) Object.values(f.parts).forEach((q) => f.gParts.appendChild(q.g)); };
       const pulseShape = (f, p) => {
@@ -305,25 +310,26 @@
         p.halo = S('path', { d: p.d, fill: 'none', 'stroke-width': 5, 'stroke-linejoin': 'round', filter: 'url(#glow)', opacity: 0, 'pointer-events': 'none' }, p.g);
         p.g.classList.add('tappable');
         p.g.setAttribute('role', 'button'); p.g.setAttribute('tabindex', '0'); p.g.setAttribute('aria-label', NAMES[p.id]);
-        p.g.addEventListener('click', () => pulseShape(f, p));
+        p.g.addEventListener('click', () => { if (!active || active === f) pulseShape(f, p); });
         p.g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); p.g.dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
       }));
       G.Flow.onEnd(() => tl.forEach((t) => t.kill()));
       const tL = H('div', { class: 'ws-title on', style: 'left:60px' }, UI.layer, 'Cut across');
       const tR = H('div', { class: 'ws-title', style: 'left:700px' }, UI.layer, 'Cut down');
-      const div = H('div', { class: 'ws-div passive' }, UI.layer);
-      gsap.set([L.g, R.g, tL, tR, div], { opacity: 0 });
+      // no divider line between the two ways: the titles and the space between them part them
+      gsap.set([L.g, R.g, tL, tR], { opacity: 0 });
 
       /* "Find the area in two ways": the first way comes in on "two", the second on "ways" */
       const inL = () => {
-        G.go(div, { opacity: 1, duration: 0.4 });
         G.Audio.sfx('whoosh');
         G.goFrom([L.g, tL], { opacity: 0, x: -30 }, { opacity: 1, x: 0, duration: 0.8, ease: 'power3.out' });
       };
-      const inR = () => G.goFrom([R.g, tR], { opacity: 0, x: 30 }, { opacity: 1, x: 0, duration: 0.8, ease: 'power3.out' });
+      const inR = () => {
+        G.goFrom(R.g, { opacity: 0, x: 30 }, { opacity: 0.4, x: 0, duration: 0.8, ease: 'power3.out' });
+        G.goFrom(tR, { opacity: 0, x: 30 }, { opacity: 1, x: 0, duration: 0.8, ease: 'power3.out' });
+      };
       await UI.say('twoWays', 'top', { at: [['two', inL], ['ways', inR]] });
       await c.wait(G.T.BEAT);
-      G.go(R.g, { opacity: 0.4, duration: 0.4 });
 
       const QS = {
         sq: { opts: ['24 cm²', '36 cm²', '12 cm²'], ans: '36 cm²', vo: 'qSquare', word: 'square', hint: 'hSquare', calc: '6 × 6' },
@@ -337,6 +343,7 @@
       const method = async (f, x0, totalKey, sum) => {
         const done = [];
         const parts = Object.values(f.parts);
+        active = f;
         let waiting = false;   // a tap is awaited (a late cue must not light the pieces again)
         const glow = () => { if (waiting) parts.forEach((p) => { if (!done.includes(p)) p.g.classList.add('tap-target'); }); };
         for (let n = 0; n < parts.length; n++) {
@@ -377,6 +384,7 @@
         }
         const tot = spoken('total', `left:${x0}px;top:${TOTAL}px`, null, sum);
         await UI.say(totalKey, 'top', { at: tot.at });
+        active = null;
         return tot.el;
       };
       /* Total = a + b = 126 cm², each part on its word */
@@ -433,7 +441,7 @@
       await UI.say('findArea', 'top', { at: [['this', () => { drawn = loose(G.revealFig(f, 1.3)); }]] });
       await drawn;
       await c.wait(G.T.SHORT);
-      gsap.set(h.g, { opacity: 1 }); await B.draw(h.line, 0.4); await B.pop(hl);
+      await B.drawMark(h, 0.4); await B.pop(hl);
       await c.wait(G.T.SHORT);
       gsap.set(d14.g, { opacity: 1 }); await B.pop(d14.g);
       await c.wait(G.T.BEAT);
@@ -495,7 +503,7 @@
       }], [
         ['<span class="c-gold">½</span>', 'Half'],
         ['<span class="c-gold">&nbsp;×&nbsp;22/7</span>', 'times 22'],
-        ['<span class="c-gold">&nbsp;×&nbsp;7</span>', 'times 7', () => { gsap.set(rad.g, { opacity: 1 }); loose(B.draw(rad.line, 0.5).then(() => B.pop(rl))); }],
+        ['<span class="c-gold">&nbsp;×&nbsp;7</span>', 'times 7', () => { loose(B.drawMark(rad, 0.5).then(() => B.pop(rl))); }],
         ['<span class="c-gold">&nbsp;×&nbsp;7</span>', 'times 7'],
         ['&nbsp;=&nbsp;', 'equals'],
         ['<b>77 cm²</b>', '77'],
@@ -548,22 +556,46 @@
       G.Audio.sfx('success');
       G.go(plat, { opacity: 1, duration: 0.8 });
       await G.revealFig(f, 0.9);
-      G.outlineGlow(f);
-      const fl = gsap.to(f.g, { y: -10, duration: 2.2, ease: 'sine.inOut', yoyo: true, repeat: -1 });
-      G.Flow.track(fl);
+      loose(G.outlineGlow(f));
       G.fromTo(hd, { opacity: 0, y: 20, scale: 0.94 }, { opacity: 1, y: 0, scale: 1, duration: 0.7, ease: 'back.out(1.4)' });
-      /* every activity is done: confetti bursts with the heading */
+      /* every activity is done: one short pop of confetti with the heading (no shower over the
+         takeaways, no endless motion; the summary is what should hold the eye) */
       G.Flow.onEnd(() => G.Confetti.stop());
-      G.Confetti.celebrate();
+      G.Confetti.pop();
       /* Swifty jumps up onto the platform beside the house and celebrates */
       const sw = G.Swifty;
       if (sw.ready) sw.toStage('finish').then(() => sw.react('celebrating', 2));
       /* the line under the heading comes in as it is said ("You can now…"), and each takeaway
-         on its first word */
+         on its first word. The takeaway being said is lit (one at a time); on "Add" the house
+         shows where its shapes are joined. */
       const showIn = (el) => () => G.goFrom(el, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power3.out' });
+      const light = (el) => () => tks.forEach((t) => t.classList.toggle('lit', t === el));
+      const joins = () => f.divs.forEach((d) => { gsap.set(d, { opacity: 1 }); loose(B.draw(d, 0.6)); });
       await c.wait(400);
       await UI.say('complete', 'voice', { at: [['You', showIn(sb)]] });
-      await UI.say('takeaway', 'voice', { at: [['Add', showIn(tks[0])], ['Subtract', showIn(tks[1])]] });
+      await c.wait(G.T.SHORT);
+      await UI.say('takeaway', 'voice', { at: [
+        ['Add', () => { showIn(tks[0])(); light(tks[0])(); joins(); }],
+        ['Subtract', () => { showIn(tks[1])(); light(tks[1])(); }],
+      ] });
+      await c.wait(G.T.BEAT);
+      tks.forEach((t) => t.classList.remove('lit'));
+
+      /* only now the way on, and beside it a way to hear the summary again */
+      const again = H('button', { class: 'btn-again', 'aria-label': 'Hear the summary again' }, UI.layer,
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg>Hear it again');
+      G.goFrom(again, { opacity: 0, x: -20 }, { opacity: 1, x: 0, duration: 0.4, ease: 'power3.out' });
+      const replay = async () => {
+        if (again.disabled) return;
+        again.disabled = true;
+        G.Audio.init();
+        G.Idle.poke();
+        await UI.say('takeaway', 'voice', { at: [['Add', light(tks[0])], ['Subtract', light(tks[1])]] });
+        await c.wait(G.T.BEAT);
+        tks.forEach((t) => t.classList.remove('lit'));
+        again.disabled = false;
+      };
+      again.addEventListener('click', () => loose(replay()));
       await UI.next('Play again');
       G.Confetti.stop(true);
       c.restart = true;

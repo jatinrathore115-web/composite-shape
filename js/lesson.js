@@ -119,6 +119,7 @@
 
   /* Where an answer box sits for a dimension whose label is blank. */
   G.boxAt = (dim, w = 112) => {
+    if (dim.flush) return dim.kind === 'v' ? { x: dim.ax + dim.side * (14 + w / 2), y: dim.ay } : { x: dim.ax, y: dim.ay };
     if (dim.kind === 'v') return { x: dim.ax + dim.side * (16 + w / 2), y: dim.ay };
     const below = dim.ly > dim.ay;
     return { x: dim.ax, y: dim.ay + (below ? 30 : -30) };

@@ -1,4 +1,4 @@
-/* Scenes: intro, warm-up (names, formulas, summary), joining two shapes. */
+/* Scenes: intro, warm-up (names, formulas), the area formulas showcase, joining two shapes. */
 (function () {
   'use strict';
   const { UI, Beat: B, H, S, COL } = G;
@@ -73,7 +73,7 @@
     for (const m of marks) {
       const el = m.g || m;
       if (el.classList && el.classList.contains('hl-edge')) await B.showEdge(el, 0.4);
-      else if (m.line) { gsap.set(el, { opacity: 1 }); await B.draw(m.line, 0.45); }
+      else if (m.line) await B.drawMark(m, 0.45);
       else await B.pop(el);
     }
   }
@@ -161,38 +161,159 @@
       await m2.done;
       G.Audio.sfx('success');
       await UI.say('excellent', 'none');
+      await c.wait(G.T.BEAT);
+      // the stage clears and the summary follows as its own screen (formulas, below)
+    },
+  });
+
+  /* ---------------- Area formulas: the warm-up's summary, as a showcase ----------------
+     The stage starts empty. One shape at a time comes to the centre: it grows in, its cyan
+     outline is traced, then its fill pours in. Its name comes in as Swifty says it, each mark is
+     drawn on its word ("base", "height"...), and when the line is done its formula card slides
+     up under it and glows. Then the shape, with its name, marks and card, glides to its column
+     and steps back (smaller, dimmer) so the next one has the focus:
+       Parallelogram far left, Circle far right, Triangle inner left, Square inner right,
+       Rectangle the centre.
+     With all five placed, the row is held a moment, comes forward together and pops left to
+     right, each card lighting with its shape, and Swifty sums up.
+
+     A shape and everything that belongs to it is one group: an SVG <g> (shape, marks, halo) and
+     an HTML box (name, card), moved together by one tween (Group.to). Places come from the stage
+     size and the warm-up's grid, not loose coordinates. */
+  const FS = (() => {
+    const pitch = G.W * 0.1875;                        // five equal columns (240 px)
+    return {
+      slotX: (n) => G.W / 2 + (n - 2) * pitch,         // n: 0 far left .. 4 far right
+      slotY: MID,                                       // the warm-up's centre line
+      focus: { x: G.W / 2, y: MID - 48, k: 1.25 },     // where a shape is explained
+      rest: { k: 0.9, o: 0.7, glow: 0.12 },            // a shape already explained
+      settle: { k: 1, o: 1, glow: 0.22 },               // the finished row
+      NAME_DY: ROW_NAME + BOX_H / 2 - MID,              // name and card centres below the shape's
+      CARD_DY: ROW_FORMULA + BOX_H / 2 - MID,
+    };
+  })();
+  // the order they are explained in, and the column each settles in
+  const SHOWCASE = [['par', 0], ['cir', 4], ['tri', 1], ['sq', 3], ['rec', 2]];
+
+  class Group {
+    constructor(board, s, col) {
+      this.s = s; this.col = col;
+      this.svg = S('g', { class: 'fs-grp' }, board);
+      const f = (this.f = new G.Fig(this.svg, { u: 1, ox: 0, oy: s.h / 2 }));   // centred on (0, 0)
+      this.halo = S('path', { d: s.d(f), class: 'fs-halo' }, f.gShadow);
+      this.p = f.part(s.id, s.d(f), 'blue');
+      f.outline(s.d(f));
+      this.box = H('div', { class: 'fs-grp', 'aria-hidden': 'true' }, UI.layer);
+      this.name = H('div', { class: 'fs-name', style: `top:${FS.NAME_DY}px` }, this.box);
+      this.name.textContent = s.name;
+      const slot = H('div', { class: 'fs-slot', style: `top:${FS.CARD_DY}px` }, this.box);
+      this.card = H('div', { class: 'fs-card' }, slot);
+      this.card.innerHTML = `<span class="lbl">Area =</span><span>${s.formula}</span>`;
+      gsap.set([this.p.g, f.outlineEl, this.name, this.card], { opacity: 0 });
+      this.st = { x: FS.focus.x, y: FS.focus.y, k: FS.focus.k, o: 0, glow: 0 };
+      this.apply = this.apply.bind(this);
+      this.apply();
+    }
+    apply() {
+      const { x, y, k, o, glow } = this.st;
+      this.svg.setAttribute('transform', `translate(${x} ${y}) scale(${k})`);
+      this.box.style.transform = `translate(${x}px, ${y}px) scale(${k})`;
+      this.svg.style.opacity = this.box.style.opacity = o;
+      this.halo.style.opacity = glow;
+    }
+    /* move / scale / fade / glow the whole group in one tween (at the lesson tempo) */
+    to(v, dur, ease = 'power3.inOut') { return G.to(this.st, { ...v, duration: dur, ease, onUpdate: this.apply }); }
+    set(v) { Object.assign(this.st, v); this.apply(); }
+    lit(on) { this.card.classList.toggle('lit', on); }
+  }
+
+  SC.push({
+    id: 'formulas', title: 'Area formulas',
+    async run(c) {
+      const RM = G.reduced;
+      const groups = [];
+      await UI.say('shapeAreas', 'top');
       await c.wait(G.T.SHORT);
 
-      /* Summary: "Here is each shape, and its area." Then one shape at a time: it is lit as its
-         name is said (the rest dim), and each mark is drawn on its word. */
-      const names = m1.cards, formulas = m2.cards;
-      await UI.say('shapeAreas', 'top', { at: [['area', () => {
-        formulas.forEach((k) => k.el.classList.add('summary'));
-        G.go(formulas.map((k) => k.el), { y: '-=4', duration: 0.3 });
-      }]] });
-      await c.wait(G.T.SHORT);
-      const spot = (w) => {
-        figs.forEach((x) => {
-          G.go(x.f.g, { opacity: x === w ? 1 : 0.3, duration: 0.4 });
-          G.go(x.p.stroke, { opacity: x === w ? 1 : 0, duration: 0.4 });
-        });
-        names.concat(formulas).forEach((k) => G.go(k.el, { opacity: k.id === w.s.id ? 1 : 0.35, duration: 0.4 }));
-      };
-      for (const id of ['par', 'cir', 'tri', 'sq', 'rec']) {
-        const w = fig(id);
+      for (const [id, col] of SHOWCASE) {
+        const s = byId(id), w = new Group(c.board, s, col);
+        groups.push(w);
+
+        /* entrance: grows in at the centre while its outline is traced, then the fill pours in */
+        G.Audio.sfx('draw', { dur: 0.8 });
+        if (RM) w.set({ o: 1, glow: 0.5 });
+        else w.set({ k: FS.focus.k * 0.86 });
+        const grow = RM ? null : w.to({ o: 1, k: FS.focus.k, glow: 0.5 }, 0.7, 'back.out(1.4)');
+        await B.draw(w.f.outlineEl, 0.75);
+        await Promise.all([B.pour(w.p, 0.5), grow]);
+
+        /* the line: the name on its word, each mark on its word */
         const jobs = [];
-        const at = [[w.s.name, () => spot(w)]].concat(SUMMARY[id].map(([word, make]) => [word, () => jobs.push(loose(drawMarks(make(w.f, w.p))))]));
-        await UI.say(w.s.vo, 'none', { at });
+        let named = false;
+        const showName = () => {
+          if (named) return;
+          named = true;
+          jobs.push(G.fromTo(w.name, { opacity: 0, y: RM ? 0 : 10 }, { opacity: 1, y: 0, duration: 0.45, ease: 'power3.out' }));
+        };
+        const at = [[s.name, showName]].concat(SUMMARY[id].map(([word, make]) => [word, () => jobs.push(loose(drawMarks(make(w.f, w.p))))]));
+        await UI.say(s.vo, 'none', { at });
+        showName();
         await Promise.all(jobs);
-        await c.wait(G.T.BEAT);
+
+        /* the explanation is done: the formula card slides up under it, and glows */
+        G.Audio.sfx('pop');
+        await G.fromTo(w.card, { opacity: 0, y: RM ? 0 : 18 }, { opacity: 1, y: 0, duration: 0.55, ease: 'power3.out' });
+        w.lit(true);
+        await c.wait(G.T.LOOK);
+
+        /* to its column: position, size, fade and glow in one move */
+        w.lit(false);
+        const x = FS.slotX(col), y = FS.slotY;
+        if (RM) {
+          await w.to({ o: 0 }, 0.25, 'power1.in');
+          w.set({ x, y, k: FS.rest.k, glow: FS.rest.glow });
+          await w.to({ o: FS.rest.o }, 0.3, 'power1.out');
+        } else {
+          G.Audio.sfx('fly');
+          await w.to({ x, y, ...FS.rest }, 1.0, 'power3.inOut');
+        }
+        await c.wait(G.T.SHORT);
       }
-      figs.forEach((x) => { G.go(x.f.g, { opacity: 1, duration: 0.5 }); G.go(x.p.stroke, { opacity: 0, duration: 0.5 }); });
-      G.go(names.concat(formulas).map((k) => k.el), { opacity: 1, duration: 0.5 });
+
+      /* the finished row: held a moment, then all five come forward together */
       await c.wait(G.T.BEAT);
-      /* "We have recalled the name and area of different shapes": the names, then the areas */
-      const nod = (els) => G.go(els, { scale: 1.06, duration: 0.22, yoyo: true, repeat: 1, stagger: 0.08, ease: 'power2.out' });
-      await UI.say('recalled', 'top', { at: [['name', () => nod(names.map((k) => k.el))], ['area', () => nod(formulas.map((k) => k.el))]] });
+      await Promise.all(groups.map((w) => w.to(FS.settle, 0.6, 'power3.inOut')));
+      /* a pop from left to right, 100 ms apart (0.92 → 1.06 → 1), a cyan glow running along
+         the row with it, and each card lighting with its shape */
+      const row = groups.slice().sort((a, b) => a.col - b.col);
+      G.Audio.sfx('equal');
+      const tl = G.tl();
+      row.forEach((w, n) => {
+        const t = n * 0.1, up = { onUpdate: w.apply };
+        if (!RM) {
+          tl.to(w.st, { k: 0.92, duration: 0.1, ease: 'power2.in', ...up }, t)
+            .to(w.st, { k: 1.06, duration: 0.18, ease: 'power2.out', ...up }, t + 0.1)
+            .to(w.st, { k: 1, duration: 0.34, ease: 'power2.inOut', ...up }, t + 0.28);
+        }
+        tl.to(w.st, { glow: 0.85, duration: 0.2, ease: 'power1.out', ...up }, t + 0.06)
+          .to(w.st, { glow: FS.settle.glow, duration: 0.6, ease: 'power1.inOut', ...up }, t + 0.3)
+          .call(() => w.lit(true), null, t + 0.1);
+      });
+      await G.Flow.guard(tl.then(() => {}));
+      await c.wait(G.T.BEAT);
+
+      /* "We have recalled the name and area of different shapes": the names, then the cards */
+      const nod = (els) => G.go(els, { scale: RM ? 1 : 1.06, duration: 0.22, yoyo: true, repeat: 1, stagger: 0.08, ease: 'power2.out' });
+      await UI.say('recalled', 'top', { at: [['name', () => nod(row.map((w) => w.name))], ['area', () => nod(row.map((w) => w.card))]] });
+
+      /* on to the next screen: Next pulses softly */
+      const navNext = G.$('#navNext');
+      navNext.classList.add('hint');
+      const unhint = () => navNext.classList.remove('hint');
+      navNext.addEventListener('click', unhint, { once: true });
+      G.Flow.onEnd(unhint);
       await UI.next();
+      unhint();
     },
   });
 

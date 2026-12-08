@@ -368,16 +368,20 @@
     },
   });
 
-  /* ---------------- buttons ---------------- */
+  /* ---------------- buttons ----------------
+     The Sound and Replay buttons were taken out of the lesson's top bar; this wiring stays
+     for any page that still has them. */
   const btnSound = G.$('#btnSound');
   const sync = () => {
+    if (!btnSound) return;
     btnSound.classList.toggle('muted', A.muted);
     btnSound.setAttribute('aria-label', A.muted ? 'Sound off' : 'Sound on');
   };
   // the tap itself sounds on press; when turning sound back on, confirm with a tap
-  btnSound.addEventListener('click', () => { A.init(); A.setMuted(!A.muted); sync(); if (!A.muted) A.sfx('tap'); });
+  if (btnSound) btnSound.addEventListener('click', () => { A.init(); A.setMuted(!A.muted); sync(); if (!A.muted) A.sfx('tap'); });
   sync();
-  G.$('#btnReplay').addEventListener('click', () => {
+  const btnReplay = G.$('#btnReplay');
+  if (btnReplay) btnReplay.addEventListener('click', () => {
     A.init();
     if (A.muted) return;
     if (VO.cur && !VO.cur.paused) { try { VO.cur.currentTime = 0; } catch (e) { /* */ } return; }

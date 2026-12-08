@@ -202,10 +202,13 @@
   UI.stripHide = () => gsap.to(strip, { opacity: 0, duration: 0.25 });
 
   /* ---------- progress ---------- */
+  // the progress bar was taken out of the lesson; this does nothing unless a page still has one
   UI.progress = (f) => {
+    const bar = $('.progress');
+    if (!bar) return;
     const p = Math.round(Math.max(0, Math.min(1, f)) * 100);
-    $('.progress i').style.width = p + '%';
-    $('.progress').setAttribute('aria-valuenow', p);
+    bar.querySelector('i').style.width = p + '%';
+    bar.setAttribute('aria-valuenow', p);
   };
 
   /* ---------- Continue ---------- */
@@ -330,11 +333,21 @@
   UI.praise = () => UI.say(G.pick(['wellDone', 'great', 'excellent']), 'none');
 
   /* ---------- shared choice logic ---------- */
+  /* The idle hint for a set of choices: the ones still open swell gently one after another, so
+     the eye goes to them without the hint pointing at any one answer */
+  const nudgeChoices = (btns) => {
+    const live = btns.filter((b) => !b.disabled && !b.classList.contains('struck'));
+    if (!live.length) return;
+    // reduced motion: no swell, a soft dip in brightness instead
+    if (G.reduced) G.go(live, { opacity: 0.55, duration: 0.3, yoyo: true, repeat: 1, stagger: 0.14, overwrite: 'auto' });
+    else G.go(live, { scale: 1.04, duration: 0.28, yoyo: true, repeat: 1, stagger: 0.14, ease: 'power2.out', overwrite: 'auto' });
+  };
   function choiceLogic(o, onDone) {
     let attempts = 0, done = false;
     return {
       choose(btn, value) {
-        if (done) return;
+        // one answer per tap: a double tap, or a tap on a choice already ruled out, does nothing
+        if (done || btn.disabled || btn.classList.contains('wrong') || btn.classList.contains('struck')) return;
         if (value === o.answer) {
           done = true;
           btn.classList.add('right');
@@ -417,7 +430,7 @@
       document.addEventListener('pointerdown', outside, true);
       document.addEventListener('keydown', onKey, true);
       if (byKey && live()[0]) live()[0].focus({ preventScroll: true });
-      G.Idle.arm(() => { const b = live()[0]; if (!b) return; const q = G.rectOf(b); G.Hand.tap(q.x + Math.min(48, q.w / 2), q.y + q.h / 2); }, 6000);
+      G.Idle.arm(() => nudgeChoices(opts), 6000);
     }
     function close() {
       if (!isOpen) return;
@@ -466,7 +479,7 @@
       btns.push(b);
     });
     gsap.fromTo(btns, { opacity: 0, x: 24 }, { opacity: 1, x: 0, duration: 0.4, stagger: 0.08, ease: 'power3.out' });
-    G.Idle.arm(() => { const r = G.rectOf(btns[0]); G.Hand.tap(r.x + r.w / 2, r.y + r.h / 2); });
+    G.Idle.arm(() => nudgeChoices(btns));
     if (G.auto) setTimeout(() => btns.find((b) => b.textContent === o.answer).click(), 300);
     return { btns, result: G.Flow.guard(result) };
   };
@@ -598,13 +611,63 @@
   };
 
   /* fly a copy of an element's text to a stage point */
-  UI.fly = (fromEl, text, to, cls = '') => {
+  UI.fly = (fromEl, text, to, cls = '', onLand) => {
     const r = G.rectOf(fromEl);
     const sx = r.x + r.w / 2, sy = r.y + r.h / 2;
     A.sfx('fly');
     const f = H('div', { class: 'fly ' + cls, style: `left:${sx}px;top:${sy}px` }, $('#hud'), esc(text));
     gsap.set(f, { xPercent: -50, yPercent: -50 });
-    return G.to(f, { x: to.x - sx, y: to.y - sy, duration: 0.7, ease: 'power2.inOut' }).then(() => G.to(f, { opacity: 0, scale: 0.6, duration: 0.2 })).then(() => f.remove());
+    return G.to(f, { x: to.x - sx, y: to.y - sy, duration: 0.6, ease: 'power2.inOut' })
+      .then(() => { if (onLand) onLand(); return G.to(f, { opacity: 0, scale: 0.6, duration: 0.2 }); })
+      .then(() => f.remove());
+  };
+
+  /* ---------- working ----------
+     One line of working in the teaching area of the figure, built a term at a time as the voice
+     says it: the numbers in gold (the colour of the lit sides they come from), the operator, "=",
+     and last the result in green. The line keeps its full width from the start, so nothing
+     shifts as terms arrive. send() carries the result down to the answer box.
+       const w = UI.work({ x, y, terms: ['8', '+', '10', '=', '18 cm'] });
+       w.show(0) ... w.show(4); await w.send(q.el); w.out();
+     x, y: a world point (the same frame as the answer boxes). hint() shows every term with a "?"
+     for the result: the way to the answer, not the answer. */
+  const OPS = /^[+−\-÷×=]$/;
+  UI.work = ({ x, y, terms }) => {
+    const el = H('div', { class: 'work', style: `left:${x}px;top:${y}px` }, UI.anchors);
+    const last = terms.length - 1;
+    const ts = terms.map((t, i) => H('span', { class: 'wt ' + (i === last ? 'res' : OPS.test(t) ? 'op' : 'num') }, el, esc(t)));
+    gsap.set(el, { xPercent: -50, yPercent: -50, opacity: 0 });
+    gsap.set(ts, { opacity: 0 });
+    let open = false;
+    const appear = () => { if (!open) { open = true; gsap.killTweensOf(el); G.go(el, { opacity: 1, duration: 0.25 }); } };
+    const pop = (t) => G.goFrom(t, { opacity: 0, y: 10, scale: 0.8 }, { opacity: 1, y: 0, scale: 1, duration: 0.3, ease: 'back.out(1.6)' });
+    return {
+      el,
+      show(i) { appear(); pop(ts[i]); if (i === last) A.sfx('pop'); },
+      /* the whole line at once */
+      all() { appear(); ts.forEach((t, i) => G.go(t, { opacity: 1, duration: 0.25, delay: i * 0.06 })); },
+      hint() {
+        ts[last].textContent = '?';
+        ts[last].classList.add('ask');
+        appear();
+        ts.forEach((t, i) => G.go(t, { opacity: 1, duration: 0.25, delay: i * 0.08 }));
+      },
+      /* away, and back to an empty line, ready to be built again */
+      reset() {
+        if (open) { open = false; gsap.killTweensOf(el); G.go(el, { opacity: 0, duration: 0.2 }); }
+        gsap.killTweensOf(ts);
+        gsap.set(ts, { opacity: 0, y: 0, scale: 1 });
+        ts[last].textContent = terms[last];
+        ts[last].classList.remove('ask');
+      },
+      /* the result travels from the line to the answer box; onLand as it arrives */
+      send(toEl, onLand) {
+        const r = G.rectOf(toEl);
+        G.go(ts[last], { opacity: 0.45, duration: 0.3 });
+        return UI.fly(ts[last], terms[last], { x: r.x + r.w / 2, y: r.y + r.h / 2 }, 'k', onLand);
+      },
+      out() { open = false; return G.to(el, { opacity: 0, duration: 0.35 }).then(() => el.remove(), () => el.remove()); },
+    };
   };
 
   UI.clear = () => {

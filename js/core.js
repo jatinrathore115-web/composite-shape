@@ -19,7 +19,9 @@
   G.PACE = parseFloat(qs.get('pace')) || 1.3;
   /* holds between beats (ms, before PACE): between marks of one drawing, between lines, and
      after a finished step, so it can be looked at */
-  G.T = { SHORT: 280, BEAT: 560, LOOK: 1400 };
+  // pauses (ms, before G.PACE 1.3): BEAT, the usual pause to look at a step (~830 ms), and
+  // LOOK, a longer hold on something worth taking in (~1.5 s)
+  G.T = { SHORT: 280, BEAT: 640, LOOK: 1150 };
 
   /* run fn when the page is idle (between frames), or soon if there is no idle time; fn gets
      the idle deadline. For background work that must not hold up an animation. */
@@ -43,6 +45,8 @@
     const s = Math.min(w / 1280, h / 720);
     G.scale = s;
     stage.style.transform = `translate(${(w - 1280 * s) / 2}px, ${(h - 720 * s) / 2}px) scale(${s})`;
+    // small screens (phones, small tablets): bigger controls and touch areas, see .compact in CSS
+    document.body.classList.toggle('compact', s < 0.7);
   }
   addEventListener('resize', fit);
   fit();
@@ -153,11 +157,20 @@
     },
     /* point = fingertip in stage coords (tip sits at ~ (20, 2) of the 56×70 box) */
     _at(x, y) { return { x: x - 20, y: y - 2 }; },
-    tap(x, y) {
-      if (G.reduced) return;
+    /* a first, gentle idle hint shows the move once; otherwise it repeats until a tap */
+    _repeat() { return G.Idle.level === 1 ? 0 : -1; },
+    /* reduced motion: the hint is still given, as a hand that fades in and rests on the spot */
+    _still(x, y) {
       this.hide();
       const p = this._at(x, y);
-      const tl = gsap.timeline({ repeat: -1, repeatDelay: 1.2 });
+      gsap.set(handEl, { x: p.x, y: p.y, scale: 1, rotation: -8 });
+      this.tl = gsap.timeline().to(handEl, { opacity: 1, duration: 0.3, overwrite: true });
+    },
+    tap(x, y) {
+      if (G.reduced) return this._still(x, y);
+      this.hide();
+      const p = this._at(x, y);
+      const tl = gsap.timeline({ repeat: this._repeat(), repeatDelay: 1.2 });
       tl.set(handEl, { x: p.x + 34, y: p.y + 46, opacity: 0, scale: 1, rotation: -8 })
         .to(handEl, { opacity: 1, x: p.x, y: p.y, duration: 0.55, ease: 'power3.out' })
         .to(handEl, { scale: 0.88, duration: 0.14, ease: 'power2.in', transformOrigin: '20px 2px' })
@@ -168,10 +181,10 @@
       this.tl = tl;
     },
     drag(x1, y1, x2, y2) {
-      if (G.reduced) return;
+      if (G.reduced) return this._still(x1, y1);
       this.hide();
       const a = this._at(x1, y1), b = this._at(x2, y2);
-      const tl = gsap.timeline({ repeat: -1, repeatDelay: 0.9 });
+      const tl = gsap.timeline({ repeat: this._repeat(), repeatDelay: 0.9 });
       tl.set(handEl, { x: a.x + 24, y: a.y + 34, opacity: 0, scale: 1, rotation: -8 })
         .to(handEl, { opacity: 1, x: a.x, y: a.y, duration: 0.45, ease: 'power3.out' })
         .to(handEl, { scale: 0.88, duration: 0.15, transformOrigin: '20px 2px' })
@@ -182,26 +195,47 @@
     },
   };
 
-  /* ---------- Idle: after ~5 s with nothing done, show the hint ---------- */
+  /* ---------- Idle: a hint that grows only while it is needed ----------
+     After ~5 s with nothing done the hint shows once, gently (level 1: the hand shows the move
+     a single time). If the student still does nothing it comes back stronger (level 2: the hand
+     keeps showing it). Any tap or key stops it at once and starts the wait again from level 0. */
+  const ESCALATE = 6500;                  // ms from the gentle hint to the stronger one
   G.Idle = {
-    timer: null, fn: null, el: null,
+    timer: null, fn: null, el: null, level: 0,
     arm(fn, delay = 5000) {
       this.disarm();
       this.fn = fn;
       if (G.auto || G.fast) return;
-      this.timer = setTimeout(() => { if (this.fn) this.fn(); }, delay);
+      this._wait(delay);
+    },
+    _wait(ms) {
+      clearTimeout(this.timer);
+      const f = this.fn;
+      this.timer = setTimeout(() => {
+        if (this.fn !== f || !f) return;
+        this.level = Math.min(2, this.level + 1);
+        f(this.level);
+        if (this.level < 2) this._wait(ESCALATE);
+      }, ms);
     },
     poke() {
       G.Hand.hide();
-      if (this.fn) { const f = this.fn; clearTimeout(this.timer); this.timer = setTimeout(() => { if (this.fn === f) f(); }, 8000); }
+      this.level = 0;
+      if (this.fn) this._wait(8000);
     },
-    disarm() { clearTimeout(this.timer); this.timer = null; this.fn = null; G.Hand.hide(); },
+    disarm() { clearTimeout(this.timer); this.timer = null; this.fn = null; this.level = 0; G.Hand.hide(); },
   };
   document.addEventListener('pointerdown', () => G.Idle.poke(), true);
   document.addEventListener('keydown', () => G.Idle.poke(), true);
 
   /* ---------- small helpers ---------- */
-  G.shake = (el, amp = 9) => G.go(el, { keyframes: { x: [0, -amp, amp, -amp * 0.7, amp * 0.5, 0] }, duration: 0.42, ease: 'none' });
+  /* a gentle "not this one" shake: small and quickly settling (none with reduced motion, where
+     the colour change says it) */
+  G.shake = (el, amp = 6) => {
+    if (G.reduced) return null;
+    amp = Math.min(amp, 6);
+    return G.go(el, { keyframes: { x: [0, -amp, amp * 0.8, -amp * 0.5, amp * 0.25, 0] }, duration: 0.4, ease: 'none' });
+  };
   G.pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   G.seeded = (seed) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 })();

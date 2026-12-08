@@ -50,6 +50,23 @@
     S('stop', { offset: '1', 'stop-color': '#173C76', 'stop-opacity': '0' }, pf);
   };
 
+  /* Extension lines (the thin guides from a shape out to a measurement's arrow) are drawn only
+     where they carry meaning: at an end that does not line up with the edge beside the arrow
+     (o.ext1 / o.ext2 give where that end really is, o.extFrom both ends). An arrow that runs
+     along its own edge needs none, so the shapes stay clean. o.ext: true forces both, false none. */
+  const wantExt = (o, end) => o.ext === true || (o.ext !== false && (o.extFrom != null || o[end] != null));
+
+  /* How a length is shown. Most lengths are one side of the shape: then the length is written
+     just beside that side (no arrow, no guides), and when it is talked about (Beat.lit) the side
+     itself lights with its label. An arrow is kept only where it says something the side cannot:
+       - the length reaches past the side beside it (o.ext1 / o.ext2 / o.extFrom: a total height,
+         a height to an apex, a diameter);
+       - it measures a gap between two boundaries (off 0: a path's width, a ring's width);
+       - one edge is split into parts that are measured separately (o.arrow: true).
+     A blank length (label '', not gold) shows "?" until its answer box takes its place. */
+  const ARROW = (o, off) => o.arrow === true || off === 0 || o.extFrom != null || o.ext1 != null || o.ext2 != null;
+  const FLUSH_H = 26, FLUSH_V = 14;     // px from the side to the label's centre (h) / near edge (v)
+
   /* ---------- Fig ---------- */
   class Fig {
     constructor(parent, { u = 20, ox = 640, oy = 400 } = {}) {
@@ -120,33 +137,59 @@
     /* --- dimension lines --- */
     // horizontal: x1..x2 at unit y; off px (neg = above). opts: label, gold, extFrom (unit y for ext start), labelOff
     dimH(id, x1, x2, y, off, label, o = {}) {
+      const blank = label === '' && !o.gold;
+      if (!ARROW(o, off)) {
+        const X1 = this.X(x1), X2 = this.X(x2), Ys = this.Y(y), sg = off < 0 ? -1 : 1;
+        const g = S('g', { class: 'dim flush' + (o.gold ? ' gold' : '') + (blank ? ' blank' : '') }, o.parent || this.gDims);
+        const ln = S('path', { d: `M${X1} ${Ys} L${X2} ${Ys}`, class: 'dim-edge', stroke: COL.gold, opacity: 0 }, g);
+        const lx = (X1 + X2) / 2 + (o.labelDx || 0), ly = Ys + sg * FLUSH_H;
+        const t = S('text', { x: lx, y: ly, class: 'dim-label', 'text-anchor': 'middle' }, g);
+        t.textContent = blank ? '?' : label;
+        // an answer box for this length sits where the label is, clear of the side
+        const dim = { id, g, line: ln, label: t, lx, ly, ax: (X1 + X2) / 2, ay: Ys + sg * 38, kind: 'h', flush: true, blank, sg };
+        this.dims[id] = dim;
+        return dim;
+      }
       const X1 = this.X(x1), X2 = this.X(x2), Y0 = this.Y(o.extFrom == null ? y : o.extFrom), Y = this.Y(y) + off;
       const sg = off < 0 ? -1 : 1;
-      const g = S('g', { class: 'dim' + (o.gold ? ' gold' : '') }, o.parent || this.gDims);
-      if (o.ext !== false) {
+      const g = S('g', { class: 'dim' + (o.gold ? ' gold' : '') + (blank ? ' blank' : '') }, o.parent || this.gDims);
+      {
         const e1 = o.ext1 == null ? Y0 : this.Y(o.ext1), e2 = o.ext2 == null ? Y0 : this.Y(o.ext2);
-        S('line', { x1: X1, y1: e1 + sg * 6, x2: X1, y2: Y + sg * 10, class: 'ext' }, g);
-        S('line', { x1: X2, y1: e2 + sg * 6, x2: X2, y2: Y + sg * 10, class: 'ext' }, g);
+        if (wantExt(o, 'ext1')) S('line', { x1: X1, y1: e1 + sg * 6, x2: X1, y2: Y + sg * 10, class: 'ext' }, g);
+        if (wantExt(o, 'ext2')) S('line', { x1: X2, y1: e2 + sg * 6, x2: X2, y2: Y + sg * 10, class: 'ext' }, g);
       }
       const mk = o.gold ? 'ahGold' : 'ah';
       const ln = S('line', { x1: X1 + 2, y1: Y, x2: X2 - 2, y2: Y, class: 'arrow', 'marker-start': `url(#${mk})`, 'marker-end': `url(#${mk})` }, g);
       const lo = o.labelOff == null ? sg * 22 : o.labelOff;
       const lx = (X1 + X2) / 2 + (o.labelDx || 0), ly = Y + lo;
       const t = S('text', { x: lx, y: ly, class: 'dim-label', 'text-anchor': 'middle' }, g);
-      t.textContent = label == null ? '' : label;
-      const dim = { id, g, line: ln, label: t, lx, ly, ax: (X1 + X2) / 2, ay: Y, kind: 'h' };
+      t.textContent = blank ? '?' : (label == null ? '' : label);
+      const dim = { id, g, line: ln, label: t, lx, ly, ax: (X1 + X2) / 2, ay: Y, kind: 'h', blank };
       this.dims[id] = dim;
       return dim;
     }
     // vertical: y1..y2 at unit x; off px (neg = left). label sits beyond the arrow.
     dimV(id, y1, y2, x, off, label, o = {}) {
+      const blank = label === '' && !o.gold;
+      if (!ARROW(o, off)) {
+        const Y1 = this.Y(y1), Y2 = this.Y(y2), Xs = this.X(x), sg = off < 0 ? -1 : 1;
+        const side = o.labelSide || sg;
+        const g = S('g', { class: 'dim flush' + (o.gold ? ' gold' : '') + (blank ? ' blank' : '') }, o.parent || this.gDims);
+        const ln = S('path', { d: `M${Xs} ${Y1} L${Xs} ${Y2}`, class: 'dim-edge', stroke: COL.gold, opacity: 0 }, g);
+        const lx = Xs + side * FLUSH_V, ly = (Y1 + Y2) / 2 + (o.labelDy || 0);
+        const t = S('text', { x: lx, y: ly, class: 'dim-label', 'text-anchor': side < 0 ? 'end' : 'start' }, g);
+        t.textContent = blank ? '?' : label;
+        const dim = { id, g, line: ln, label: t, lx, ly, ax: Xs, ay: (Y1 + Y2) / 2, kind: 'v', side, flush: true, blank };
+        this.dims[id] = dim;
+        return dim;
+      }
       const Y1 = this.Y(y1), Y2 = this.Y(y2), X0 = this.X(o.extFrom == null ? x : o.extFrom), X = this.X(x) + off;
       const sg = off < 0 ? -1 : 1;
-      const g = S('g', { class: 'dim' + (o.gold ? ' gold' : '') }, o.parent || this.gDims);
-      if (o.ext !== false) {
+      const g = S('g', { class: 'dim' + (o.gold ? ' gold' : '') + (blank ? ' blank' : '') }, o.parent || this.gDims);
+      {
         const e1 = o.ext1 == null ? X0 : this.X(o.ext1), e2 = o.ext2 == null ? X0 : this.X(o.ext2);
-        S('line', { x1: e1 + sg * 6, y1: Y1, x2: X + sg * 10, y2: Y1, class: 'ext' }, g);
-        S('line', { x1: e2 + sg * 6, y1: Y2, x2: X + sg * 10, y2: Y2, class: 'ext' }, g);
+        if (wantExt(o, 'ext1')) S('line', { x1: e1 + sg * 6, y1: Y1, x2: X + sg * 10, y2: Y1, class: 'ext' }, g);
+        if (wantExt(o, 'ext2')) S('line', { x1: e2 + sg * 6, y1: Y2, x2: X + sg * 10, y2: Y2, class: 'ext' }, g);
       }
       const mk = o.gold ? 'ahGold' : 'ah';
       const ln = S('line', { x1: X, y1: Y1 - 2, x2: X, y2: Y2 + 2, class: 'arrow', 'marker-start': `url(#${mk})`, 'marker-end': `url(#${mk})` }, g);
@@ -154,8 +197,8 @@
       const lo = o.labelOff == null ? 14 : o.labelOff;
       const lx = X + side * lo, ly = (Y1 + Y2) / 2 + (o.labelDy || 0);
       const t = S('text', { x: lx, y: ly, class: 'dim-label', 'text-anchor': side < 0 ? 'end' : 'start' }, g);
-      t.textContent = label == null ? '' : label;
-      const dim = { id, g, line: ln, label: t, lx, ly, ax: X, ay: (Y1 + Y2) / 2, kind: 'v', side };
+      t.textContent = blank ? '?' : (label == null ? '' : label);
+      const dim = { id, g, line: ln, label: t, lx, ly, ax: X, ay: (Y1 + Y2) / 2, kind: 'v', side, blank };
       this.dims[id] = dim;
       return dim;
     }
@@ -270,8 +313,22 @@
     lit(dim, on = true, color = COL.gold) {
       const base = dim.g.classList.contains('gold') ? COL.gold : null;
       gsap.to(dim.label, { fill: on ? color : (base || COL.text), duration: 0.25 });
-      gsap.to(dim.line, { stroke: on ? color : (base || COL.text2), duration: 0.25 });
+      // a length written beside its side: the side itself lights with it, then rests
+      if (dim.flush) gsap.to(dim.line, { stroke: color, opacity: on ? 1 : 0, duration: 0.3, overwrite: 'auto' });
+      else gsap.to(dim.line, { stroke: on ? color : (base || COL.text2), duration: 0.25 });
     },
     showEdge(e, dur = 0.5) { gsap.set(e, { opacity: 1 }); return B.draw(e, dur); },
+    /* a radius or a height, in order: the centre dot first, then the line drawn out of it,
+       then the right-angle mark at its foot (nothing appears before its moment) */
+    async drawMark(m, dur = 0.45) {
+      const later = [m.ra].filter(Boolean);
+      if (m.dot) gsap.set(m.dot, { opacity: 0 });
+      gsap.set(later, { opacity: 0 });
+      gsap.set(m.line, { opacity: 0 });
+      gsap.set(m.g, { opacity: 1 });
+      if (m.dot) await G.to(m.dot, { opacity: 1, duration: 0.2, ease: 'power2.out' });
+      await B.draw(m.line, dur);
+      if (later.length) await G.to(later, { opacity: 1, duration: 0.25, ease: 'power2.out' });
+    },
   });
 })();

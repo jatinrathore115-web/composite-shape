@@ -62,8 +62,28 @@
     await row.dd.activate();
     return row;
   }
-  /* where the areas fly to: the working of a row */
-  const calcPoint = (row, dx = 60) => { const r = G.rectOf(row.calc); return { x: r.x + dx, y: r.y + r.h / 2 }; };
+  /* The working of a total, built where its numbers land: "= a + b" is laid out in the row
+     unseen; as each number is said it flies from its own answer box to its own place in it and
+     shows there as it lands, its sign with it. Nothing of the sum shows before it is said.
+     sumRow(row, [a, op, b], [ca, cb]) -> { take(i, fromEl), landed() } */
+  const sumRow = (row, [a, op, b], [ca, cb]) => {
+    row.calc.innerHTML = `<span class="op">=</span> <b class="${ca}">${a}</b> <span class="op">${op}</span> <b class="${cb}">${b}</b>`;
+    const bits = Array.from(row.calc.children);
+    gsap.set(bits, { opacity: 0 });
+    gsap.set(row.calc, { opacity: 1, x: 0 });
+    const nums = row.calc.querySelectorAll('b'), all = [];
+    return {
+      take(i, fromEl) {
+        const num = nums[i], sign = bits[bits.indexOf(num) - 1];
+        G.go(sign, { opacity: 1, duration: 0.3 });
+        const r = G.rectOf(num);
+        const p = UI.fly(fromEl, num.textContent, { x: r.x + r.w / 2, y: r.y + r.h / 2 }, '',
+          () => G.goFrom(num, { opacity: 0, scale: 1.25 }, { opacity: 1, scale: 1, duration: 0.3, ease: 'back.out(2)' }));
+        all.push(loose(p));
+      },
+      landed: () => Promise.all(all),
+    };
+  };
 
   /* ---------- Activity 1 — square + rectangle (pages 36–42) ---------- */
   SC.push({
@@ -106,12 +126,11 @@
       const r3 = await ask(c, p, 'qWhole', [['whole shape', () => { loose(B.unfocus(f)); only(dims); loose(G.outlineGlow(f)); }]],
         'The area of the <em class="c-cyan">whole shape</em> is', { options: ['124 cm²', '144 cm²', '60 cm²'], answer: '124 cm²', hints: ['hAdd'] });
       /* "64 + 60 = 124 cm²" */
-      const to = calcPoint(r3);
+      const sum = sumRow(r3, ['64', '+', '60'], ['c-blue', 'c-purple']);
       await UI.say('a1done', 'top', { at: [
-        ['64', () => { loose(UI.fly(r1.box, '64', to)); glowPart(f.parts.sq); }],
-        ['60', () => { loose(UI.fly(r2.box, '60', to)); glowPart(f.parts.rc); }],
-        ['equals', () => loose(showCalc(r3, '= <b class="c-blue">64</b> + <b class="c-purple">60</b>'))],
-        ['124', () => fuse(f)],
+        ['64', () => { sum.take(0, r1.box); glowPart(f.parts.sq); }],
+        ['60', () => { sum.take(1, r2.box); glowPart(f.parts.rc); }],
+        ['124', () => loose(sum.landed().then(() => fuse(f)))],
       ] });
       await c.wait(G.T.BEAT);
       await UI.next();
@@ -133,7 +152,7 @@
       await c.wait(G.T.SHORT);
       await G.revealFig(f, 1.0);
       await c.wait(G.T.SHORT);
-      gsap.set(rad.g, { opacity: 1 }); await B.draw(rad.line, 0.4); await B.pop(radL);
+      await B.drawMark(rad, 0.4); await B.pop(radL);
       await c.wait(G.T.SHORT);
       await popAll(c, [dl8, d14, d15]);
       await UI.say('findArea', 'top', { at: [['composite shape', () => loose(G.outlineGlow(f))]] });
@@ -163,16 +182,16 @@
       const r3 = await ask(c, p, 'qWhole', [['whole shape', () => { loose(B.unfocus(f)); only(dims); loose(G.outlineGlow(f)); }]],
         'The area of the <em class="c-cyan">whole shape</em> is', { options: ['189 cm²', '266 cm²', '210 cm²'], answer: '189 cm²', hints: ['hAdd'] });
       /* "77 + 112 = 189 cm²": on "189" the two parts settle together */
-      const to = calcPoint(r3);
+      const sum = sumRow(r3, ['77', '+', '112'], ['c-gold', 'c-blue']);
       const combine = async () => {
+        await sum.landed();
         await G.to(semi.g, { y: -14, duration: 0.3, ease: 'power2.out' });
         await G.to(semi.g, { y: 0, duration: 0.35, ease: 'back.out(2)' });
         fuse(f);
       };
       await UI.say('a2done', 'top', { at: [
-        ['77', () => { loose(UI.fly(r1.box, '77', to)); glowPart(semi); }],
-        ['112', () => { loose(UI.fly(r2.box, '112', to)); glowPart(f.parts.rc); }],
-        ['equals', () => loose(showCalc(r3, '= <b class="c-gold">77</b> + <b class="c-blue">112</b>'))],
+        ['77', () => { sum.take(0, r1.box); glowPart(semi); }],
+        ['112', () => { sum.take(1, r2.box); glowPart(f.parts.rc); }],
         ['189', () => loose(combine())],
       ] });
       await c.wait(G.T.BEAT);
@@ -185,7 +204,7 @@
     id: 'area3', title: 'Area: three parts',
     async run(c) {
       const u = 20, f = G.buildFig(c.board, 'HOUSE', { u, ox: 640 - 9 * u, oy: 520, hidden: true });
-      const d6 = f.dimV('l6', 10, 16, 0, -36, '6 cm'), d10 = f.dimV('l10', 0, 10, 0, -36, '10 cm');
+      const d6 = f.dimV('l6', 10, 16, 0, -36, '6 cm', { ext2: 5 }), d10 = f.dimV('l10', 0, 10, 0, -36, '10 cm');
       const d8 = f.dimH('t8', 10, 18, 5, -28, '8 cm'), d5 = f.dimV('i5', 0, 5, 18, -18, '5 cm', { ext: false });
       const d16 = f.dimV('r16', 0, 16, 18, 40, '16 cm', { ext2: 5 }), d18 = f.dimH('b18', 0, 18, 0, 36, '18 cm');
       const th = f.height('th', 5, 16, 10, COL.gold, 1);
@@ -194,7 +213,7 @@
       await c.wait(G.T.SHORT);
       await G.revealFig(f, 1.1);
       await c.wait(G.T.SHORT);
-      gsap.set(th.g, { opacity: 1 }); await B.draw(th.line, 0.4);
+      await B.drawMark(th, 0.4);
       await popAll(c, [d6, d10, d8, d5, d16, d18]);
       await UI.say('findArea', 'top', { at: [['composite shape', () => loose(G.outlineGlow(f))]] });
       await c.wait(G.T.BEAT);
@@ -221,19 +240,33 @@
       const L2 = f.inLabel('a_sq', sq, 5, 5, '100 cm²', 'area', { into: true });
       const L3 = f.inLabel('a_rc', rc, 14, 2.5, '40 cm²', 'area', { into: true });
       hideAll(L1, L2, L3);
-      const work = (y, html) => {
-        const e = H('div', { class: 'work', style: `top:${y}px` }, UI.layer, html);
-        return loose(G.fromTo(e, { opacity: 0, x: 16 }, { opacity: 1, x: 0, duration: 0.4, ease: 'power3.out' }));
+      /* a part's working, in two steps: its name and how it is worked out come in as the part is
+         named, and "= its area" only when the number is said */
+      const work = (y, head, res) => {
+        const e = H('div', { class: 'work', style: `top:${y}px` }, UI.layer, head + ' <span class="res" style="display:inline-block">= <b>' + res + '</b></span>');
+        const r = e.querySelector('.res');
+        gsap.set(e, { opacity: 0 });
+        gsap.set(r, { opacity: 0 });
+        return {
+          head: () => loose(G.fromTo(e, { opacity: 0, x: 16 }, { opacity: 1, x: 0, duration: 0.45, ease: 'power3.out' })),
+          res: () => loose(G.fromTo(r, { opacity: 0, x: -6 }, { opacity: 1, x: 0, duration: 0.35, ease: 'power3.out' })),
+        };
       };
-      const apart = () => {
-        // the lengths step aside while the parts are apart (they would not line up with them)
+      const wT = work(318, '<span class="k">Triangle</span><span class="c-gold">½ × 10 × 6</span>', '30 cm²');
+      const wS = work(386, '<span class="k">Square</span><span class="c-blue">10 × 10</span>', '100 cm²');
+      const wR = work(454, '<span class="k">Rectangle</span><span class="c-purple">8 × 5</span>', '40 cm²');
+      /* the shape comes apart before the working is said, one change after another: the lengths
+         step aside (they would not line up with the parts), the parts take their own colours,
+         then they move apart. The triangle is then lit on its word. */
+      const apart = async () => {
         G.go(dims.map((d) => d.g), { opacity: 0, duration: 0.4 });
-        loose(G.splitColours(f));
+        await G.splitColours(f);
         G.Audio.sfx('split');
-        G.go(tri.g, { y: -24, duration: 0.7, ease: 'power3.out' });
-        G.go(rc.g, { x: 26, duration: 0.7, ease: 'power3.out' });
         G.go(f.outlineEl, { opacity: 0, duration: 0.4 });
-        loose(B.focus(f, ['tri'], 0.35));
+        await Promise.all([
+          G.to(tri.g, { y: -24, duration: 0.8, ease: 'power3.out' }),
+          G.to(rc.g, { x: 26, duration: 0.8, ease: 'power3.out' }),
+        ]);
       };
       const together = () => {
         loose(B.unfocus(f));
@@ -242,13 +275,15 @@
         G.go(rc.g, { x: 0, duration: 0.6, ease: 'power2.inOut' });
         G.go([tri.stroke, sq.stroke, rc.stroke], { opacity: 0, duration: 0.3, delay: 0.4 });
       };
+      await apart();
+      await c.wait(G.T.SHORT);
       await UI.say('a3done', 'top', { at: [
-        ['Triangle', apart],
-        ['30', () => { B.pop(L1); work(318, '<span class="k">Triangle</span><span class="c-gold">½ × 10 × 6</span> = <b>30 cm²</b>'); }],
-        ['Square', () => loose(B.focus(f, ['sq'], 0.35))],
-        ['100', () => { B.pop(L2); work(386, '<span class="k">Square</span><span class="c-blue">10 × 10</span> = <b>100 cm²</b>'); }],
-        ['Rectangle', () => loose(B.focus(f, ['rc'], 0.35))],
-        ['40', () => { B.pop(L3); work(454, '<span class="k">Rectangle</span><span class="c-purple">8 × 5</span> = <b>40 cm²</b>'); }],
+        ['Triangle', () => { loose(B.focus(f, ['tri'], 0.35)); wT.head(); }],
+        ['30', () => { B.pop(L1); wT.res(); }],
+        ['Square', () => { loose(B.focus(f, ['sq'], 0.35)); wS.head(); }],
+        ['100', () => { B.pop(L2); wS.res(); }],
+        ['Rectangle', () => { loose(B.focus(f, ['rc'], 0.35)); wR.head(); }],
+        ['40', () => { B.pop(L3); wR.res(); }],
         ['Together', together],
         ['170', () => {
           G.Audio.sfx('fuse');
@@ -312,11 +347,11 @@
       const cx = f.X(10), cy = f.Y(7);
       const liftOut = async () => {
         G.Audio.sfx('lift');
-        gsap.set(lawn.stroke, { opacity: 1 });
+        G.go(lawn.stroke, { opacity: 1, duration: 0.3 });
         G.go([dIL.g, dIW.g], { opacity: 0, duration: 0.3 });
         await G.to(lawn.g, { y: -22, scale: 1.04, svgOrigin: `${cx} ${cy}`, duration: 0.5, ease: 'power2.out' });
         await G.to(lawn.g, { y: -120, scale: 0.7, opacity: 0, duration: 0.8, ease: 'power2.in' });
-        gsap.set(dash, { opacity: 0 });
+        G.go(dash, { opacity: 0, duration: 0.3 });
       };
       const jobs = [];
       const left = [d20, d14, pw, pwl];   // the lawn's own lengths go with it
@@ -342,12 +377,11 @@
       const r3 = await ask(c, p, 'qPath', [['path', () => glowPart(frame)]],
         'The area of the <em class="c-gold">path</em> is', { options: ['440 m²', '120 m²', '160 m²'], answer: '120 m²', hints: ['hSub'] });
       /* "280 − 160 = 120 m²" */
-      const to = calcPoint(r3);
+      const sum = sumRow(r3, ['280', '−', '160'], ['c-blue', 'c-purple']);
       await UI.say('a4done', 'top', { at: [
-        ['280', () => loose(UI.fly(r1.box, '280', to))],
-        ['160', () => loose(UI.fly(r2.box, '160', to))],
-        ['equals', () => loose(showCalc(r3, '= <b class="c-blue">280</b> − <b class="c-purple">160</b>'))],
-        ['120', () => loose(G.outlineGlow(f, COL.gold))],
+        ['280', () => sum.take(0, r1.box)],
+        ['160', () => sum.take(1, r2.box)],
+        ['120', () => loose(sum.landed().then(() => G.outlineGlow(f, COL.gold)))],
       ] });
       await c.wait(G.T.BEAT);
       await UI.next();
@@ -372,9 +406,9 @@
       await c.wait(G.T.SHORT);
       await G.revealFig(f, 1.2);
       await c.wait(G.T.SHORT);
-      gsap.set(rO.g, { opacity: 1 }); await B.draw(rO.line, 0.4); await B.pop(rOl);
+      await B.drawMark(rO, 0.4); await B.pop(rOl);
       await c.wait(G.T.SHORT);
-      gsap.set(rI.g, { opacity: 1 }); await B.draw(rI.line, 0.4); await B.pop(rIl);
+      await B.drawMark(rI, 0.4); await B.pop(rIl);
       await c.wait(G.T.SHORT);
       await popAll(c, [t4, t4l]);
       await UI.say('findRing', 'top', { at: [['ring', () => glowPart(ring)]] });
@@ -410,11 +444,11 @@
       const cx = f.X(0), cy = f.Y(0);
       const liftOut = async () => {
         G.Audio.sfx('lift');
-        gsap.set(disc.stroke, { opacity: 1 });
+        G.go(disc.stroke, { opacity: 1, duration: 0.3 });
         G.go([rI.g, rIl], { opacity: 0, duration: 0.3 });
         await G.to(disc.g, { y: -22, scale: 1.04, svgOrigin: `${cx} ${cy}`, duration: 0.5, ease: 'power2.out' });
         await G.to(disc.g, { y: -130, scale: 0.6, opacity: 0, duration: 0.8, ease: 'power2.in' });
-        gsap.set(dash, { opacity: 0 });
+        G.go(dash, { opacity: 0, duration: 0.3 });
       };
       const jobs = [];
       await UI.say('liftDisc', 'top', { at: [
@@ -432,12 +466,11 @@
       const r3 = await ask(c, p, 'qRing', [['ring', () => glowPart(ring)]],
         'The area of the <em class="c-gold">ring</em> is', { options: ['929.44 cm²', '50.24 cm²', '301.44 cm²'], answer: '301.44 cm²', hints: ['hSub'] });
       /* "615.44 − 314 = 301.44 cm²" */
-      const to = calcPoint(r3, 70);
+      const sum = sumRow(r3, ['615.44', '−', '314'], ['c-blue', 'c-purple']);
       await UI.say('a5done', 'top', { at: [
-        ['615.44', () => loose(UI.fly(r1.box, '615.44', to))],
-        ['314', () => loose(UI.fly(r2.box, '314', to))],
-        ['equals', () => loose(showCalc(r3, '= <b class="c-blue">615.44</b> − <b class="c-purple">314</b>'))],
-        ['301.44', () => loose(G.outlineGlow(f, COL.gold))],
+        ['615.44', () => sum.take(0, r1.box)],
+        ['314', () => sum.take(1, r2.box)],
+        ['301.44', () => loose(sum.landed().then(() => G.outlineGlow(f, COL.gold)))],
       ] });
       await c.wait(G.T.BEAT);
       await UI.next();

@@ -48,14 +48,6 @@
     else go();
     return q.result.then((v) => { if (dim && dim.label) B.lit(dim, false); return v; });
   }
-  /* After the working is said: a look at it, then its result goes to the answer box (which
-     nods as it lands), and the working clears away. */
-  async function settle(c, w, q) {
-    await c.wait(G.T.SHORT);
-    await loose(w.send(q.el, () => nod(q.el)));
-    await c.wait(G.T.BEAT);
-    loose(w.out());
-  }
   /* the box for a blank arrow along the bottom sits on the arrow, so its menu has room below */
   const onArrow = (d) => ({ x: d.ax, y: d.ay });
 
@@ -103,23 +95,19 @@
       only(all, [d8, d10, d6, dL]);
       await c.wait(G.T.SHORT);
 
-      /* 2. the bottom. "Now find this length." A wrong answer shows the way: 8 + 10 = ? */
-      const w2 = UI.work({ x: f.X(9), y: f.Y(4), terms: ['8', '+', '10', '=', '18 cm'] });
+      /* 2. the bottom. "Now find this length." */
       const q2 = UI.lengthBox({ ...onArrow(dB), w: BW, options: ['10 cm', '18 cm', '16 cm'], answer: '18 cm', hints: ['hl1b'], hidden: true,
-        onWrong: () => { B.lit(d8); B.lit(d10); w2.hint(); } });
+        onWrong: () => { B.lit(d8); B.lit(d10); } });
       await ask(q2, dB, 'nextLen', 'this length');
-      /* why: "8 + 10 = 18 cm", built in the middle of the figure as it is said, each number as
-         its side lights; then the 18 cm goes down to the box */
-      w2.reset();
+      /* why: "8 + 10 = 18 cm": each number lights and flies down to the box as it is said */
       unlit(d8, d10);
+      const to = G.worldToStage(dB.ax, dB.ay);
       await UI.say('l1b', 'top', { at: [
-        ['8', () => { only(all, [d8, d10, dB]); B.lit(d8); w2.show(0); }],
-        ['plus', () => w2.show(1)],
-        ['10', () => { B.lit(d10); w2.show(2); }],
-        ['equals', () => w2.show(3)],
-        ['18', () => { w2.show(4); trace(bottom, 0.6); }],
+        ['8', () => { only(all, [d8, d10, dB]); B.lit(d8); loose(UI.fly(d8.label, '8', to)); }],
+        ['10', () => { B.lit(d10); loose(UI.fly(d10.label, '10', to)); }],
+        ['18', () => { trace(bottom, 0.6); nod(q2.el); }],
       ] });
-      await settle(c, w2, q2);
+      await c.wait(G.T.BEAT);
       unlit(d8, d10);
       only(all);
       G.go(bottom, { opacity: 0, duration: 0.5 });
@@ -157,13 +145,11 @@
       await blanks;
 
       /* 1. the radius */
-      const w1 = UI.work({ x: f.X(7), y: f.Y(4), terms: ['14', '÷', '2', '=', '7 cm'] });
       const q1 = UI.lengthBox({ x: f.X(10.5), y: f.Y(8) - 30, w: BW, options: ['14 cm', '7 cm', '15 cm'], answer: '7 cm', hints: ['hl2a'], hidden: true,
-        onWrong: () => { B.lit(d14); trace(diam, 0.4); w1.hint(); } });
+        onWrong: () => { B.lit(d14); trace(diam, 0.4); } });
       only(all, [d15, d14, dR]);
       await ask(q1, dR, 'tapBox', 'glowing');
       /* why: "The radius is half the diameter. 14 ÷ 2 = 7 cm" */
-      w1.reset();
       unlit(d14);
       const halfL = f.inLabel('hl', semi, 3.5, 9.3, '7 cm', 'word-gold');
       const mid = f.ticks('mid', [7, 7.6], [7, 8.4]);
@@ -171,14 +157,11 @@
       await UI.say('l2a', 'top', { at: [
         ['radius', () => nod(q1.el)],
         ['diameter', () => { only(all, [d14, dR]); B.lit(d14); trace(diam, 0.6); }],
-        ['14', () => w1.show(0)],
         // the halving mark on "divided"; the half's length only when "7" is said
-        ['divided', () => { G.Audio.sfx('split'); B.pop(mid); w1.show(1); }],
-        ['2', () => w1.show(2)],
-        ['is', () => w1.show(3)],
-        ['7', () => { B.pop(halfL); w1.show(4); }],
+        ['divided', () => { G.Audio.sfx('split'); B.pop(mid); }],
+        ['7', () => { B.pop(halfL); nod(q1.el); }],
       ] });
-      await settle(c, w1, q1);
+      await c.wait(G.T.BEAT);
       G.go([diam, halfL, mid], { opacity: 0, duration: 0.4 });
       unlit(d14);
       only(all);
@@ -186,12 +169,10 @@
 
       /* 2. the height of the rectangle. "Now find this length." */
       const pH = G.boxAt(dH, BW);
-      const w2 = UI.work({ x: f.X(7), y: f.Y(4), terms: ['15', '−', '7', '=', '8 cm'] });
       const q2 = UI.lengthBox({ x: pH.x, y: pH.y, w: BW, options: ['15 cm', '8 cm', '1 cm'], answer: '8 cm', hints: ['hl2b'], hidden: true,
-        onWrong: () => { B.lit(d15); w2.hint(); } });
+        onWrong: () => B.lit(d15) });
       await ask(q2, dH, 'nextLen', 'this length');
       /* why: "The semicircle is 7 cm tall. 15 − 7 = 8 cm" */
-      w2.reset();
       unlit(d15);
       const up = f.radius('up', 7, 8, 7, 90, COL.gold, { dot: '#FFBE45' });
       const upL = f.inLabel('upl', semi, 6.5, 11.4, '7 cm', 'word-gold', { anchor: 'end' });   // left of the line: the box is on the right
@@ -199,13 +180,11 @@
       await UI.say('l2b', 'top', { at: [
         ['semicircle', () => { only(all, [d15, dH]); loose(B.focus(f, ['semi'], 0.35)); }],
         ['7', () => { loose(B.drawMark(up, 0.5).then(() => B.pop(upL))); }],
-        ['15', () => { loose(B.unfocus(f)); B.lit(d15); w2.show(0); }],
-        ['minus', () => w2.show(1)],
-        ['7', () => { nod(upL, 1.2); w2.show(2); }],
-        ['equals', () => w2.show(3)],
-        ['8', () => { trace(side, 0.5); w2.show(4); }],
+        ['15', () => { loose(B.unfocus(f)); B.lit(d15); }],
+        ['minus 7', () => nod(upL, 1.2)],
+        ['8', () => { trace(side, 0.5); nod(q2.el); }],
       ] });
-      await settle(c, w2, q2);
+      await c.wait(G.T.BEAT);
       // the working has done its job: it goes, and the figure is left with its lengths
       G.go([up.g, upL, side], { opacity: 0, duration: 0.4 });
       unlit(d15);
@@ -248,22 +227,18 @@
 
       /* 1. the height of the triangle */
       const pT = G.boxAt(dT, BW);
-      const w1 = UI.work({ x: f.X(7), y: f.Y(3.5), terms: ['16', '−', '10', '=', '6 cm'] });
       const q1 = UI.lengthBox({ x: pT.x, y: pT.y, w: BW, options: ['16 cm', '6 cm', '10 cm'], answer: '6 cm', hints: ['hl3a'], hidden: true,
-        onWrong: () => { B.lit(d16); B.lit(d10); w1.hint(); } });
+        onWrong: () => { B.lit(d16); B.lit(d10); } });
       only(all, [d16, d10, d8, th, dT]);
       await ask(q1, dT, 'tapBox', 'glowing');
       /* why: "16 − 10 = 6 cm" */
-      w1.reset();
       unlit(d16, d10);
       await UI.say('l3a', 'top', { at: [
-        ['16', () => { only(all, [d16, d10, th, dT]); B.lit(d16); w1.show(0); }],
-        ['minus', () => w1.show(1)],
-        ['10', () => { B.lit(d10); w1.show(2); }],
-        ['equals', () => w1.show(3)],
-        ['6', () => { loose(B.focus(f, ['tri'], 0.35)); w1.show(4); }],
+        ['16', () => { only(all, [d16, d10, th, dT]); B.lit(d16); }],
+        ['10', () => B.lit(d10)],
+        ['6', () => { loose(B.focus(f, ['tri'], 0.35)); nod(q1.el); }],
       ] });
-      await settle(c, w1, q1);
+      await c.wait(G.T.BEAT);
       unlit(d16, d10);
       loose(B.unfocus(f));
       only(all, [d16, d10, d8, th, dT]);
@@ -284,21 +259,18 @@
       await c.wait(G.T.SHORT);
 
       /* 2. the bottom. "Now find this length." */
-      const w2 = UI.work({ x: f.X(7), y: f.Y(3.5), terms: ['10', '+', '8', '=', '18 cm'] });
       const q2 = UI.lengthBox({ ...onArrow(dB), w: BW, options: ['10 cm', '18 cm', '24 cm'], answer: '18 cm', hints: ['hl3b'], hidden: true,
-        onWrong: () => { B.lit(d8); B.lit(sq10, true, COL.gold); w2.hint(); } });
+        onWrong: () => { B.lit(d8); B.lit(sq10, true, COL.gold); } });
       await ask(q2, dB, 'nextLen', 'this length');
-      /* why: "10 + 8 = 18 cm", built in the square as it is said; then the 18 cm goes to the box */
-      w2.reset();
+      /* why: "10 + 8 = 18 cm": each number lights and flies down to the box as it is said */
       unlit(d8, sq10);
+      const to = G.worldToStage(dB.ax, dB.ay);
       await UI.say('l3b', 'top', { at: [
-        ['10', () => { only(all.concat(sq10), [sq10, d8, dB]); B.lit(sq10, true, COL.gold); w2.show(0); }],
-        ['plus', () => w2.show(1)],
-        ['8', () => { B.lit(d8); w2.show(2); }],
-        ['equals', () => w2.show(3)],
-        ['18', () => { trace(bottom, 0.6); w2.show(4); }],
+        ['10', () => { only(all.concat(sq10), [sq10, d8, dB]); B.lit(sq10, true, COL.gold); loose(UI.fly(sq10.label, '10', to)); }],
+        ['8', () => { B.lit(d8); loose(UI.fly(d8.label, '8', to)); }],
+        ['18', () => { trace(bottom, 0.6); nod(q2.el); }],
       ] });
-      await settle(c, w2, q2);
+      await c.wait(G.T.BEAT);
       unlit(d8, sq10);
       only(all.concat(sq10));
       G.go(bottom, { opacity: 0, duration: 0.5 });
@@ -390,28 +362,22 @@
       await blanks;
 
       /* 1. the length of the lawn */
-      const mx = f.X(10), my = f.Y(9.6);   // the upper middle of the lawn, clear of both answer boxes and their menus: where the working goes
-      const w1 = UI.work({ x: mx, y: my, terms: ['20', '−', '2', '−', '2', '=', '16 m'] });
       const q1 = UI.lengthBox({ x: dIL.ax, y: dIL.ay - 30, w: BW, options: ['18 m', '16 m', '22 m'], answer: '16 m', hints: ['hl4a'], hidden: true,
-        onWrong: () => { B.lit(d20); G.go(bandsLR, { opacity: 1, duration: 0.3, yoyo: true, repeat: 3 }); w1.hint(); } });
+        onWrong: () => { B.lit(d20); G.go(bandsLR, { opacity: 1, duration: 0.3, yoyo: true, repeat: 3 }); } });
       only(all, [d20, d14, pw, pwl, cap, dIL]);
       await ask(q1, dIL, 'tapBox', 'glowing');
       /* why: "The path is 2 m wide on both sides. 20 − 2 − 2 = 16 m" */
-      w1.reset();
       unlit(d20);
       await UI.say('l4a', 'top', { at: [
         ['path', () => only(all, [d20, pw, pwl, dIL])],
         ['2', () => nod(pwl, 1.2)],
         ['both sides', () => G.go(bandsLR, { opacity: 1, duration: 0.4, stagger: 0.3 })],
-        ['20', () => { B.lit(d20); w1.show(0); }],
-        ['minus', () => w1.show(1)],
-        ['2', () => { flash(bandsLR[0]); w1.show(2); }],
-        ['minus', () => w1.show(3)],
-        ['2', () => { flash(bandsLR[1]); w1.show(4); }],
-        ['equals', () => w1.show(5)],
-        ['16', () => w1.show(6)],
+        ['20', () => B.lit(d20)],
+        ['minus 2', () => flash(bandsLR[0])],
+        ['minus 2', () => flash(bandsLR[1])],
+        ['16', () => nod(q1.el)],
       ] });
-      await settle(c, w1, q1);
+      await c.wait(G.T.BEAT);
       G.go(bandsLR, { opacity: 0, duration: 0.4 });
       unlit(d20);
       only(all, [d20, d14, pw, pwl, cap, dIL]);
@@ -419,26 +385,22 @@
 
       /* 2. the width of the lawn. "Now find this length." */
       const pIW = G.boxAt(dIW, BW);
-      const w2 = UI.work({ x: mx, y: my, terms: ['14', '−', '2', '−', '2', '=', '10 m'] });
+      pIW.y -= 34;   // a little up the arrow, clear of the first box
       const q2 = UI.lengthBox({ x: pIW.x, y: pIW.y, w: BW, options: ['12 m', '14 m', '10 m'], answer: '10 m', hints: ['hl4b'], hidden: true,
-        onWrong: () => { B.lit(d14); G.go(bandsTB, { opacity: 1, duration: 0.3, yoyo: true, repeat: 3 }); w2.hint(); } });
+        onWrong: () => { B.lit(d14); G.go(bandsTB, { opacity: 1, duration: 0.3, yoyo: true, repeat: 3 }); } });
       await ask(q2, dIW, 'nextLen', 'this length');
       /* why: "Remove the path at the top and bottom. 14 − 2 − 2 = 10 m" */
-      w2.reset();
       unlit(d14);
       await UI.say('l4b', 'top', { at: [
         ['Remove', () => only(all, [d14, pw, pwl, dIW])],
         ['top', () => G.go(bandsTB[0], { opacity: 1, duration: 0.4 })],
         ['bottom', () => G.go(bandsTB[1], { opacity: 1, duration: 0.4 })],
-        ['14', () => { B.lit(d14); w2.show(0); }],
-        ['minus', () => w2.show(1)],
-        ['2', () => { flash(bandsTB[0]); w2.show(2); }],
-        ['minus', () => w2.show(3)],
-        ['2', () => { flash(bandsTB[1]); w2.show(4); }],
-        ['equals', () => w2.show(5)],
-        ['10', () => w2.show(6)],
+        ['14', () => B.lit(d14)],
+        ['minus 2', () => flash(bandsTB[0])],
+        ['minus 2', () => flash(bandsTB[1])],
+        ['10', () => nod(q2.el)],
       ] });
-      await settle(c, w2, q2);
+      await c.wait(G.T.BEAT);
       G.go(bandsTB, { opacity: 0, duration: 0.4 });
       unlit(d14);
       only(all);
@@ -478,13 +440,11 @@
       await blanks;
 
       /* 1. the big radius */
-      const w1 = UI.work({ x: f.X(0), y: f.Y(-4.2), terms: ['28', '÷', '2', '=', '14 cm'] });
       const q1 = UI.lengthBox({ x: 884, y: 262, w: BW, options: ['28 cm', '14 cm', '56 cm'], answer: '14 cm', hints: ['hl5a'], hidden: true,
-        onWrong: () => { B.lit(d28); trace(diam, 0.5); w1.hint(); } });
+        onWrong: () => { B.lit(d28); trace(diam, 0.5); } });
       only(all, [d28, t4, t4l, rO]);
       await ask(q1, rO, 'tapBox', 'glowing');
       /* why: "The radius is half the diameter. 28 ÷ 2 = 14 cm" */
-      w1.reset();
       unlit(d28);
       const mid = f.ticks('mid', [0, -0.6], [0, 0.6]);
       const hL = f.inLabel('hL', disc, -5, 1.6, '14 cm', 'word-gold');
@@ -493,43 +453,36 @@
       await UI.say('l5a', 'top', { at: [
         ['radius', () => nod(q1.el)],
         ['diameter', () => { only(all, [d28, rO]); B.lit(d28); trace(diam, 0.7); }],
-        ['28', () => w1.show(0)],
         // the halving mark on "divided"; the two halves' lengths only when "14" is said
-        ['divided', () => { G.Audio.sfx('split'); B.pop(mid); w1.show(1); }],
-        ['2', () => w1.show(2)],
-        ['is', () => w1.show(3)],
-        ['14', () => { B.pop(hL); B.pop(hR); w1.show(4); }],
+        ['divided', () => { G.Audio.sfx('split'); B.pop(mid); }],
+        ['14', () => { B.pop(hL); B.pop(hR); nod(q1.el); }],
       ] });
-      await settle(c, w1, q1);
+      await c.wait(G.T.BEAT);
       G.go([diam, mid, hL, hR], { opacity: 0, duration: 0.4 });
       unlit(d28);
       only(all);
       await c.wait(G.T.SHORT);
 
       /* 2. the small radius. "Now find this length." */
-      const w2 = UI.work({ x: f.X(-2.6), y: f.Y(6.6), terms: ['14', '−', '4', '=', '10 cm'] });
       const q2 = UI.lengthBox({ x: 636, y: 456, w: BW, options: ['10 cm', '18 cm', '24 cm'], answer: '10 cm', hints: ['hl5b'], hidden: true,
-        onWrong: () => { loose(B.pulse(t4l)); w2.hint(); } });
+        onWrong: () => { loose(B.pulse(t4l)); } });
       await ask(q2, rI, 'nextLen', 'this length');
-      w2.reset();
       /* why: along the big radius, 4 cm is ring and the rest is the small radius.
          "Take away the 4 cm ring. 14 − 4 = 10 cm" */
       const a = Math.PI / 6;
       const ringSeg = f.edge('rs', [[10 * Math.cos(a), 10 * Math.sin(a)], [14 * Math.cos(a), 14 * Math.sin(a)]], COL.gold, 7);
       const inSeg = f.edge('is', [[0, 0], [10 * Math.cos(a), 10 * Math.sin(a)]], COL.ok, 7);
       const rl = f.inLabel('rl', ring, 12 * Math.cos(a) - 0.4, 12 * Math.sin(a) + 1.5, '4', 'word-gold', { pad: 3 });
-      const il = f.inLabel('il', disc, 5 * Math.cos(a) + 0.9, 5 * Math.sin(a) - 1.7, '10', '');   // under the line: the working is above it
+      const il = f.inLabel('il', disc, 5 * Math.cos(a) - 0.6, 5 * Math.sin(a) + 1.5, '10', '');
       il.style.fill = COL.ok;
       hide(rl, il);
       await UI.say('l5b', 'top', { at: [
         ['ring', () => { only(all, [t4, t4l, rO]); trace(ringSeg, 0.4); B.pop(rl); }],
-        ['14', () => { nod(q1.el); w2.show(0); }],
-        ['minus', () => w2.show(1)],
-        ['4', () => { nod(rl, 1.25); nod(t4l, 1.2); w2.show(2); }],
-        ['equals', () => w2.show(3)],
-        ['10', () => { trace(inSeg, 0.5); B.pop(il); w2.show(4); }],
+        ['14', () => nod(q1.el)],
+        ['minus 4', () => { nod(rl, 1.25); nod(t4l, 1.2); }],
+        ['10', () => { trace(inSeg, 0.5); B.pop(il); nod(q2.el); }],
       ] });
-      await settle(c, w2, q2);
+      await c.wait(G.T.BEAT);
       // the working has done its job: it goes, and the figure is left with its lengths
       G.go([ringSeg, inSeg, rl, il], { opacity: 0, duration: 0.4 });
       only(all);

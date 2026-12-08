@@ -640,54 +640,6 @@
       .then(() => f.remove());
   };
 
-  /* ---------- working ----------
-     One line of working in the teaching area of the figure, built a term at a time as the voice
-     says it: the numbers in gold (the colour of the lit sides they come from), the operator, "=",
-     and last the result in green. The line keeps its full width from the start, so nothing
-     shifts as terms arrive. send() carries the result down to the answer box.
-       const w = UI.work({ x, y, terms: ['8', '+', '10', '=', '18 cm'] });
-       w.show(0) ... w.show(4); await w.send(q.el); w.out();
-     x, y: a world point (the same frame as the answer boxes). hint() shows every term with a "?"
-     for the result: the way to the answer, not the answer. */
-  const OPS = /^[+−\-÷×=]$/;
-  UI.work = ({ x, y, terms }) => {
-    const el = H('div', { class: 'work', style: `left:${x}px;top:${y}px` }, UI.anchors);
-    const last = terms.length - 1;
-    const ts = terms.map((t, i) => H('span', { class: 'wt ' + (i === last ? 'res' : OPS.test(t) ? 'op' : 'num') }, el, esc(t)));
-    gsap.set(el, { xPercent: -50, yPercent: -50, opacity: 0 });
-    gsap.set(ts, { opacity: 0 });
-    let open = false;
-    const appear = () => { if (!open) { open = true; gsap.killTweensOf(el); G.go(el, { opacity: 1, duration: 0.25 }); } };
-    const pop = (t) => G.goFrom(t, { opacity: 0, y: 10, scale: 0.8 }, { opacity: 1, y: 0, scale: 1, duration: 0.3, ease: 'back.out(1.6)' });
-    return {
-      el,
-      show(i) { appear(); pop(ts[i]); if (i === last) A.sfx('pop'); },
-      /* the whole line at once */
-      all() { appear(); ts.forEach((t, i) => G.go(t, { opacity: 1, duration: 0.25, delay: i * 0.06 })); },
-      hint() {
-        ts[last].textContent = '?';
-        ts[last].classList.add('ask');
-        appear();
-        ts.forEach((t, i) => G.go(t, { opacity: 1, duration: 0.25, delay: i * 0.08 }));
-      },
-      /* away, and back to an empty line, ready to be built again */
-      reset() {
-        if (open) { open = false; gsap.killTweensOf(el); G.go(el, { opacity: 0, duration: 0.2 }); }
-        gsap.killTweensOf(ts);
-        gsap.set(ts, { opacity: 0, y: 0, scale: 1 });
-        ts[last].textContent = terms[last];
-        ts[last].classList.remove('ask');
-      },
-      /* the result travels from the line to the answer box; onLand as it arrives */
-      send(toEl, onLand) {
-        const r = G.rectOf(toEl);
-        G.go(ts[last], { opacity: 0.45, duration: 0.3 });
-        return UI.fly(ts[last], terms[last], { x: r.x + r.w / 2, y: r.y + r.h / 2 }, 'k', onLand);
-      },
-      out() { open = false; return G.to(el, { opacity: 0, duration: 0.35 }).then(() => el.remove(), () => el.remove()); },
-    };
-  };
-
   UI.clear = () => {
     UI.layer.innerHTML = '';
     UI.anchors.innerHTML = '';

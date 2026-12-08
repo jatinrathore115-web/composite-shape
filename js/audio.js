@@ -222,6 +222,28 @@
   const LINES = window.VO_LINES || {};
   const CUES = window.VO_CUES || {};
   const cache = {};
+  /* Clips come down a few at a time, in the lesson's order. Asking for all of them at once
+     made the browser fetch every clip together, and the line Swifty needed then could not
+     start until the rest had come in: the first screens went silent. A line asked for before
+     its turn in the queue is fetched at once (VO.play). */
+  const LOADS = 3, queue = [];
+  let loading = 0;
+  const pump = () => {
+    while (loading < LOADS && queue.length) {
+      const k = queue.shift();
+      if (cache[k]) continue;
+      const a = new Audio();
+      a.preload = 'auto';
+      cache[k] = a;
+      loading++;
+      let over = false;
+      const next = () => { if (over) return; over = true; clearTimeout(t); loading--; pump(); };
+      const t = setTimeout(next, 8000);
+      a.addEventListener('canplaythrough', next, { once: true });
+      a.addEventListener('error', next, { once: true });
+      a.src = `assets/vo/${k}.m4a`;
+    }
+  };
   const normW = (w) => String(w).toLowerCase().replace(/[’]/g, "'").replace(/^[^\wπ½']+|[^\wπ²']+$/g, '');
   let speechVoice = null;
   function pickSpeechVoice() {
@@ -241,8 +263,8 @@
   let duckT = 0;
   const duckOn = () => { clearTimeout(duckT); A.duck(true); };
   const duckOff = () => { clearTimeout(duckT); duckT = setTimeout(() => A.duck(false), 450); };
-
   const STOPPED = {};   // what stop() hands a line's finish: it did not get to the end
+  const STALL_MS = 4000;   // how long a clip may take to start before the speech voice takes over
   const VO = (G.VO = {
     cur: null, curResolve: null, lastKey: null,
     text(key) { return (LINES[key] && LINES[key].text) || key; },
@@ -276,10 +298,8 @@
       return null;
     },
     preload(keys) {
-      (keys || Object.keys(LINES)).forEach((k) => {
-        if (cache[k]) return;
-        const a = new Audio(); a.preload = 'auto'; a.src = `assets/vo/${k}.m4a`; cache[k] = a;
-      });
+      (keys || Object.keys(LINES)).forEach((k) => { if (!cache[k] && !queue.includes(k)) queue.push(k); });
+      pump();
     },
     stop(resolveIt = true) {
       if (this.cur) { try { this.cur.pause(); } catch (e) { /* */ } this.cur.onended = this.cur.onerror = null; this.cur = null; }
@@ -355,6 +375,11 @@
         try { a.currentTime = 0; } catch (e) { /* not loaded yet */ }
         this.cur = a;
         a.onended = finish;
+        // a clip that will not start (still coming down, or stuck) is not left silent: after a
+        // few seconds the speech voice says the line instead
+        let started = false;
+        a.onplaying = () => { started = true; };
+        setTimeout(() => { if (!done && !started && this.cur === a) { try { a.pause(); } catch (e) { /* */ } this.cur = null; speak(); } }, STALL_MS);
         a.onerror = () => { if (this.cur === a) { this.cur = null; speak(); } };
         // the clip's own clock, stretched onto the timings if it is a different recording
         clock = () => {

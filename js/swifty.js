@@ -91,13 +91,18 @@
   const body = H('div', { class: 'sw-body' }, root);
   const sprite = H('div', { class: 'sw-sprite' }, body);
   const bubble = H('div', { id: 'swBubble' });
-  bubble.insertAdjacentHTML('beforeend', '<svg class="tail" viewBox="0 -3 40 39" aria-hidden="true">'
-    + '<path class="f" d="M5 -3 H35 V0 C29 14 19 25 2 34 C8 24 9 12 5 0 Z"/><path class="s" d="M35 3 C29 14 19 25 2 34 C8 24 9 12 5 3"/></svg>');
+  // the tail: from the bubble's bottom edge down to a tip at (0, 32), on a line that runs on to
+  // Swifty's face (about 52 degrees below the horizontal)
+  bubble.insertAdjacentHTML('beforeend', '<svg class="tail" viewBox="0 -3 46 38" aria-hidden="true">'
+    + '<path class="f" d="M8 -3 H42 V0 C35 12 22 23 0 32 C7 22 9 11 8 0 Z"/><path class="s" d="M42 3 C35 12 22 23 0 32 C7 22 9 11 8 3"/></svg>');
   const txt = H('div', { class: 'txt' }, bubble);
   hud.insertBefore(root, handEl);
   hud.insertBefore(bubble, handEl);
   gsap.set(body, { transformOrigin: `50% ${SHEETS.baseline * 100}%` });
-  gsap.set(bubble, { yPercent: -100, transformOrigin: '6% 100%' });
+  gsap.set(bubble, { yPercent: -100 });
+  /* the bubble grows out of the tail's tip and shrinks back into it: 3 px border + 22 px to the
+     tail, and the tip 29 px below the bubble's bottom edge (see #swBubble .tail) */
+  const fromTip = () => gsap.set(bubble, { transformOrigin: `25px ${bubble.offsetHeight + 29}px` });
   gsap.set([root, bubble], { autoAlpha: 0 });
 
   /* a tween or timeline as a promise that settles whether it finishes or is killed */
@@ -296,6 +301,7 @@
       gsap.set(bubble, { width: 'auto', height: 'auto' });
       open = true;
       G.Audio.sfx('pop');
+      fromTip();
       if (G.reduced) gsap.fromTo(bubble, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.4 });
       else gsap.fromTo(bubble, { autoAlpha: 0, scale: 0.25 }, { autoAlpha: 1, scale: 1, duration: PACE.bubbleOpen, ease: 'back.out(1.6)' });
       // the voice starts while the bubble settles, so it is never seen empty
@@ -327,6 +333,7 @@
     if (!open) return Promise.resolve();
     open = false;
     G.Audio.sfx('pick');
+    fromTip();
     return done(gsap.to(bubble, G.reduced ? { autoAlpha: 0, duration: 0.3 }
       : { autoAlpha: 0, scale: 0.3, duration: PACE.bubbleClose, ease: 'back.in(1.4)' }));
   }

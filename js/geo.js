@@ -9,14 +9,33 @@
     blue: '#218DE8', purple: '#7952E8', gold: '#FFBE45', cyan: '#46DCFF', cyanH: '#00E5FF',
     text: '#F2F8FF', text2: '#A9C4E4', ok: '#42DDA4', bad: '#FF6978', off: '#354969', dark: '#081633',
   });
-  /* each component colour: fill + its own brighter ink for highlight strokes */
+  /* The colour a side lights in when its length is talked about (Beat.lit), with its label:
+     one meaning everywhere, so a learner can tell the two directions apart at a glance
+     (length / breadth): horizontal sides bright cyan, vertical sides mint. A side still to be
+     found is dashed gold (.dim-ask); a scene can light a side in another colour where the colour
+     says something more (gold: the equal sides of a square). */
+  const EDGE = (G.EDGE = { h: '#55E5FF', v: '#65F5AF', height: '#FFAB70' });   // height: a total height
+  /* The shape palette: bright, confident fills, each with a lighter rim of its own hue (ink) for
+     its outline and its highlight stroke. It is decorative and nothing else: the colours that
+     mean something (EDGE and gold for measurements, ok / bad for feedback) are kept apart and
+     never taken from here, so a green shape never reads as "right" or a coral one as "wrong".
+     A colour is given to a shape per screen, not per kind of shape (a triangle is not always
+     yellow); a part keeps its colour while it moves, so it can be followed.
+       blue:   a composite seen as one shape, and the part that continues it
+       purple, gold: the older names, kept for the parts that use them (violet, sun) */
   const INK = (G.INK = {
-    blue: { fill: '#218DE8', ink: '#7FC8FF', op: 0.58 },
-    purple: { fill: '#7952E8', ink: '#B9A2FF', op: 0.72 },
-    gold: { fill: '#FFBE45', ink: '#FFD98A', op: 0.8 },
+    blue: { fill: '#3C9CFF', ink: '#A9D8FF', op: 0.86 },
+    violet: { fill: '#A07CFF', ink: '#DCCFFF', op: 0.9 },
+    coral: { fill: '#FF887C', ink: '#FFC6BE', op: 0.97 },
+    mango: { fill: '#FFAD42', ink: '#FFD79C', op: 0.97 },
+    sun: { fill: '#FFE05A', ink: '#FFF3AE', op: 0.97 },
+    mint: { fill: '#61E6AE', ink: '#C0F8DF', op: 0.97 },
+    aqua: { fill: '#38D9ED', ink: '#B4F4FC', op: 0.97 },
     dark: { fill: '#081633', ink: '#46DCFF' },
     off: { fill: '#354969', ink: '#6F86AD' },
   });
+  INK.purple = INK.violet;
+  INK.gold = INK.sun;
   const r2 = (n) => Math.round(n * 100) / 100;
 
   /* ---------- shared defs ---------- */
@@ -31,7 +50,24 @@
       const m = S('marker', { id, viewBox: '0 0 10 10', refX: 9.2, refY: 5, markerWidth: 11, markerHeight: 11, markerUnits: 'userSpaceOnUse', orient: 'auto-start-reverse' }, d);
       S('path', { d: 'M0,1 L10,5 L0,9 z', fill: color }, m);
     };
-    mk('ah', COL.text2); mk('ahGold', COL.gold); mk('ahOk', COL.ok); mk('ahCyan', COL.cyanH);
+    mk('ah', COL.text2); mk('ahGold', COL.gold); mk('ahOk', COL.ok); mk('ahCyan', COL.cyanH); mk('ahHeight', '#FFAB70');
+    /* A slim dark casing hugging a mark, so a measurement line, a dotted height or a lit side
+       stays clear on any fill (a gold line on a yellow part, a cyan one on aqua). In user space:
+       a box-relative region would be empty round a straight horizontal or vertical line. */
+    const casing = (fl) => {
+      S('feMorphology', { in: 'SourceAlpha', operator: 'dilate', radius: 1.5, result: 'grow' }, fl);
+      S('feFlood', { 'flood-color': '#0A0C2E', 'flood-opacity': 0.72, result: 'ink' }, fl);
+      S('feComposite', { in: 'ink', in2: 'grow', operator: 'in', result: 'case' }, fl);
+    };
+    let e = S('filter', { id: 'casing', x: '-20%', y: '-20%', width: '140%', height: '140%', filterUnits: 'userSpaceOnUse' }, d);
+    casing(e);
+    let em = S('feMerge', null, e); S('feMergeNode', { in: 'case' }, em); S('feMergeNode', { in: 'SourceGraphic' }, em);
+    // a lit side: its casing, and a soft glow of its own colour close around it
+    e = S('filter', { id: 'edgeGlow', x: '-20%', y: '-20%', width: '140%', height: '140%', filterUnits: 'userSpaceOnUse' }, d);
+    casing(e);
+    S('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: 3.2, result: 'b' }, e);
+    S('feFuncA', { type: 'linear', slope: 0.85 }, S('feComponentTransfer', { in: 'b', result: 'g' }, e));
+    em = S('feMerge', null, e); S('feMergeNode', { in: 'g' }, em); S('feMergeNode', { in: 'case' }, em); S('feMergeNode', { in: 'SourceGraphic' }, em);
     let f = S('filter', { id: 'glow', x: '-30%', y: '-30%', width: '160%', height: '160%' }, d);
     S('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: 4, result: 'b' }, f);
     let m = S('feMerge', null, f); S('feMergeNode', { in: 'b' }, m); S('feMergeNode', { in: 'SourceGraphic' }, m);
@@ -208,12 +244,12 @@
       this.dims[id] = dim;
       return dim;
     }
-    /* dotted radius from centre at angle (deg, 0 = right, counter-clockwise) */
+    /* dashed radius from centre at angle (deg, 0 = right, counter-clockwise) */
     radius(id, cx, cy, rad, ang, color = COL.gold, o = {}) {
       const a = (ang * Math.PI) / 180;
       const g = S('g', { class: 'radius' }, o.parent || this.gMarks);
       const x1 = this.X(cx), y1 = this.Y(cy), x2 = this.X(cx + rad * Math.cos(a)), y2 = this.Y(cy + rad * Math.sin(a));
-      const ln = S('line', { x1, y1, x2, y2, class: 'dot-line', stroke: color }, g);
+      const ln = S('line', { x1, y1, x2, y2, class: 'dot-line dash', stroke: color }, g);
       const dot = S('circle', { cx: x1, cy: y1, r: 5.5, fill: o.dot || '#7FC8FF', stroke: '#07132F', 'stroke-width': 1.5 }, g);
       const m = { id, g, line: ln, dot, x1, y1, x2, y2 };
       this.marks[id] = m;
@@ -315,13 +351,24 @@
     pulse(el, times = 2) {
       return G.fromTo(el, { scale: 1, transformOrigin: '50% 50%' }, { scale: 1.18, duration: 0.22, ease: 'power2.out', yoyo: true, repeat: times * 2 - 1 });
     },
-    /* make a dimension label glow gold while it is "in use" */
-    lit(dim, on = true, color = COL.gold) {
+    /* a length "in use": its label takes the side's colour (G.EDGE: cyan across, mint up and
+       down, unless the scene gives one) and, for a length written beside its side, the side
+       itself is traced from one corner to the other, thick and glowing, and stays lit until
+       lit(dim, false) lets it rest. Lighting a side that is already lit in that colour does not
+       trace it again. */
+    lit(dim, on = true, color) {
+      color = color || EDGE[dim.kind] || COL.gold;
       const base = dim.g.classList.contains('gold') ? COL.gold : null;
       gsap.to(dim.label, { fill: on ? color : (base || COL.text), duration: 0.25 });
-      // a length written beside its side: the side itself lights with it, then rests
-      if (dim.flush) gsap.to(dim.line, { stroke: color, opacity: on ? 1 : 0, duration: 0.3, overwrite: 'auto' });
-      else gsap.to(dim.line, { stroke: on ? color : (base || COL.text2), duration: 0.25 });
+      if (dim.flush) {
+        if (on && dim.litAs === color) return;
+        dim.litAs = on ? color : null;
+        gsap.killTweensOf(dim.line);
+        if (on) {
+          gsap.set(dim.line, { stroke: color, opacity: 1 });
+          B.draw(dim.line, 0.45, 'power2.out').catch(() => {});
+        } else gsap.to(dim.line, { opacity: 0, duration: 0.3 });
+      } else gsap.to(dim.line, { stroke: on ? color : (base || COL.text2), duration: 0.25 });
     },
     showEdge(e, dur = 0.5) { gsap.set(e, { opacity: 1 }); return B.draw(e, dur); },
     /* a radius or a height, in order: the centre dot first, then the line drawn out of it,
@@ -333,7 +380,10 @@
       gsap.set(m.line, { opacity: 0 });
       gsap.set(m.g, { opacity: 1 });
       if (m.dot) await G.to(m.dot, { opacity: 1, duration: 0.2, ease: 'power2.out' });
-      await B.draw(m.line, dur);
+      // the line grows out of its start, so its dots or dashes stay still as it is drawn
+      const x2 = +m.line.getAttribute('x2'), y2 = +m.line.getAttribute('y2');
+      gsap.set(m.line, { attr: { x2: m.line.getAttribute('x1'), y2: m.line.getAttribute('y1') }, opacity: 1 });
+      await G.to(m.line, { attr: { x2, y2 }, duration: dur, ease: 'power1.inOut' });
       if (later.length) await G.to(later, { opacity: 1, duration: 0.25, ease: 'power2.out' });
     },
   });

@@ -15,9 +15,49 @@
   const loose = (p) => { if (p && p.catch) p.catch(() => {}); return p; };
   const hide = (...els) => els.forEach((e) => gsap.set(e.g || e, { opacity: 0 }));
   const unlit = (...ds) => ds.forEach((d) => B.lit(d, false));
-  /* marks come in one at a time */
+  /* marks come in one at a time. A known length written beside its side is introduced with its
+     side: the side is traced from corner to corner in its colour as the label comes in, held a
+     moment so the two are seen together, then rests. */
   async function popDims(c, dims) {
-    for (const d of dims) { gsap.set(d.g || d, { opacity: 1 }); await B.pop(d.g || d, 0.32); await c.wait(G.T.SHORT); }
+    for (const d of dims) {
+      gsap.set(d.g || d, { opacity: 1 });
+      if (d.flush && !d.blank) {
+        B.lit(d);
+        await B.pop(d.label, 0.32);
+        await c.wait(G.T.BEAT);
+        unlit(d);
+      } else await B.pop(d.g || d, 0.32);
+      await c.wait(G.T.SHORT);
+    }
+  }
+  /* An answered length takes its place on the figure, a moment after the right answer (the
+     tick has been seen): the box's frame (border, fill, tick) melts away round the value, the
+     value glides to where the length is written and becomes the figure's own label, in the same
+     type as every other length. dim: the length (its "?" label takes the answer); a mark with no
+     label of its own (a radius) gets one at home.at (stage coordinates) in figure home.f.
+     Resolves with the label. */
+  async function toLabel(q, dim, text, home) {
+    const box = q.el, val = box.querySelector('.v');
+    let t;
+    if (dim && dim.label) {
+      t = dim.label;
+      dim.g.classList.remove('blank');
+      if (dim.ask) gsap.set(dim.ask, { opacity: 0 });
+      gsap.set(dim.g, { opacity: 1 });
+    } else {
+      const { f, at } = home;
+      t = f.label('ans-' + text, (at.x - f.ox) / f.u, (f.oy - at.y) / f.u, '');
+    }
+    t.textContent = text;
+    gsap.set(t, { fill: COL.text, opacity: 0 });
+    const a = G.rectOf(val), b = G.rectOf(t);
+    box.classList.add('melt');
+    await G.wait(380);
+    await G.to(val, { x: b.x + b.w / 2 - (a.x + a.w / 2), y: b.y + b.h / 2 - (a.y + a.h / 2), duration: 0.5, ease: 'power2.inOut' });
+    gsap.set(t, { opacity: 1 });
+    gsap.set(box, { opacity: 0 });
+    box.style.pointerEvents = 'none';
+    return t;
   }
   /* only the marks in `keep` stay bright and the rest dim; only(all) brings them all back.
      A length still waiting to be asked (its "?" still showing) steps right out instead of
@@ -32,22 +72,126 @@
   const flash = (el) => G.goFrom(el, { opacity: 1 }, { opacity: 0.35, duration: 0.2, yoyo: true, repeat: 1 });
   /* Ask for one length: on `word` of the line `key` (no line: at once) its arrow lights and the
      box pops in and starts to glow. Resolves with the answer, the arrow back to normal. */
-  function ask(q, dim, key, word) {
+  function ask(q, dim, key, word, before = [], home) {
     const go = () => {
       if (dim) {
         // a "?" that stepped out does not come back for a moment before the box: it is cleared first
         if (dim.blank && +gsap.getProperty(dim.g, 'opacity') < 0.5) gsap.set([dim.label, dim.ask].filter(Boolean), { opacity: 0 });
         G.go(dim.g, { opacity: 1, duration: 0.3 });
-        if (dim.label) B.lit(dim, true);
+        if (dim.label) B.lit(dim, true, COL.gold);   // the side being asked: gold, the colour of an unknown
         if (dim.blank) G.go([dim.label, dim.ask].filter(Boolean), { opacity: 0, duration: 0.25 });   // the box takes the "?"'s place (and its dashes)
       }
       loose(q.show());
       q.activate();
     };
-    if (key) loose(UI.say(key, 'top', { at: [[word, go]] }));
+    if (key) loose(UI.say(key, 'top', { at: [...before, [word, go]] }));
     else go();
-    return q.result.then((v) => { if (dim && dim.label) B.lit(dim, false); return v; });
+    return q.result.then(async (v) => {
+      if (dim && dim.label) B.lit(dim, false);
+      await G.wait(1100);                       // the right answer, with its tick, is seen first
+      q.label = await toLabel(q, dim, v, home);
+      return v;
+    });
   }
+  /* "a + b = c", built where the answer is, on the words of the reason (key):
+       the answer (now the length's label) gives way to a slot made for the sum;
+       on each number's word its side lights and the number flies from its label into the slot,
+       "+" comes on "plus"; on "equals" the two fuse and the result appears in their place,
+       with onResult (the whole side traced); then it settles where the length's label is
+       written and becomes that label. Resolves when the sum has settled.
+     a, b: { word, t (as written), from (the length it comes from), lit (called on its word),
+             bend (-1: the arc swings left, 1: right) } */
+  async function sumInto(c, key, q, dim, a, b, result, onResult) {
+    await c.wait(G.T.BEAT);
+    const s = UI.sum({ box: dim.label, result, terms: [{ t: a.t, c: G.EDGE[a.from.kind] }, { t: '+', op: true }, { t: b.t, c: G.EDGE[b.from.kind] }] });
+    if (a.c) s.el.querySelectorAll('.tk')[0].style.color = a.c;
+    if (b.c) s.el.querySelectorAll('.tk')[2].style.color = b.c;
+    let merged = null;
+    const merge = () => merged || (merged = s.merge(onResult)
+      .then(() => s.land(G.worldToStage(dim.lx, dim.ly)))
+      .then(() => {
+        dim.g.classList.remove('blank');
+        if (dim.ask) gsap.set(dim.ask, { opacity: 0 });
+        dim.label.textContent = result;
+        gsap.set(dim.label, { fill: COL.text, opacity: 1 });
+        gsap.set(dim.g, { opacity: 1 });
+        s.remove();
+      }));
+    await UI.say(key, 'top', { at: [
+      [a.word, () => { a.lit(); loose(s.take(0, a.from.label, a.bend)); }],
+      ['plus', () => loose(s.op(1))],
+      [b.word, () => { b.lit(); loose(s.take(2, b.from.label, b.bend)); }],
+      ['equals', () => loose(merge())],
+    ] });
+    await merge();
+  }
+
+  /* A total height, taught before its value is given. dim is the outside height (an arrow with
+     guides to its top and bottom levels: dimV with o.ext*), cx the figure x of the line through
+     the middle of the shape, from the middle of the bottom up to the highest point.
+       1. "This line shows the total height, from the bottom to the highest point.": the arrow is
+          drawn upward through the middle (its head travels up with it), named "Height"; its foot
+          and its top are marked on "bottom" and "highest point";
+       2. a reading pause, then the same arrow and its name move right as one, out of the shape:
+          same length, same top and bottom levels; the guides from the top and the bottom grow
+          out with it, so it plainly still measures the whole height;
+       3. once it has settled, "The total height is 15 cm.": "Height" gives way to the value;
+       4. it rests in the ordinary length style, still shown.
+     All in the total-height colour (G.EDGE.height) until it rests. */
+  async function teachHeight(c, f, dim, cx, value) {
+    const HC = G.EDGE.height;
+    const ln = dim.line, lab = dim.label;
+    const X = +ln.getAttribute('x1'), yBot = +ln.getAttribute('y1'), yTop = +ln.getAttribute('y2');
+    const guides = [...dim.g.querySelectorAll('.ext')].map((e) => ({ e, x1: +e.getAttribute('x1'), x2: +e.getAttribute('x2') }));
+    const heads = (id) => ['marker-start', 'marker-end'].forEach((a) => ln.setAttribute(a, `url(#${id})`));
+    const dx = f.X(cx) - X;
+    const ping = (y) => {
+      const p = G.S('circle', { cx: f.X(cx), cy: y, r: 8, fill: 'none', stroke: HC, 'stroke-width': 2.5 }, f.gTop);
+      G.goFrom(p, { scale: 0.3, opacity: 1, transformOrigin: '50% 50%' }, { scale: 1.9, opacity: 0, duration: 0.7, ease: 'power2.out', onComplete: () => p.remove() });
+    };
+    // set out: in the middle of the shape, not yet drawn, no guides
+    gsap.set(dim.g, { opacity: 1 });
+    guides.forEach(({ e, x1 }) => gsap.set(e, { attr: { x2: x1 }, opacity: 0 }));
+    gsap.set([ln, lab], { x: dx });
+    gsap.set(ln, { attr: { y2: yBot }, stroke: HC, strokeWidth: 3, opacity: 0 });
+    heads('ahHeight');
+    lab.textContent = 'Height';
+    gsap.set(lab, { fill: HC, opacity: 0 });
+    let drawn = null;
+    const draw = () => drawn || (drawn = (async () => {
+      gsap.set(ln, { opacity: 1 });
+      G.Audio.sfx('draw', { dur: 1.1 });
+      G.go(lab, { opacity: 1, duration: 0.3, delay: 0.45 });
+      await G.to(ln, { attr: { y2: yTop }, duration: G.reduced ? 0.01 : 0.9, ease: 'power1.inOut' });
+    })());
+    await UI.say('l2height', 'top', { at: [
+      ['line', () => loose(draw())],
+      ['bottom', () => ping(yBot + 2)],
+      ['highest point', () => ping(yTop - 2)],
+    ] });
+    await draw();
+    await c.wait(G.T.LOOK * 0.5);
+    // out to the right, as one; the guides grow from the top and bottom levels as it goes
+    const k = { v: dx };
+    const step = () => {
+      gsap.set([ln, lab], { x: k.v });
+      const reach = X + k.v + 10;
+      guides.forEach(({ e, x1, x2 }) => { const to = Math.min(x2, reach); gsap.set(e, { attr: { x2: Math.max(x1, to) }, opacity: to > x1 + 1 ? 1 : 0 }); });
+    };
+    G.Audio.sfx('whoosh');
+    await G.to(k, { v: 0, duration: G.reduced ? 0.01 : 1.1, ease: 'power2.inOut', onUpdate: step });
+    step();
+    await c.wait(G.T.SHORT);
+    // the value, once it has settled
+    await UI.say('l2total', 'top', { at: [[String(parseFloat(value)), () => loose(G.to(lab, { opacity: 0, duration: 0.14 })
+      .then(() => { lab.textContent = value; return G.to(lab, { opacity: 1, duration: 0.26 }); }))]] });
+    await c.wait(G.T.BEAT);
+    // at rest: the ordinary length style
+    heads('ah');
+    gsap.to(ln, { stroke: COL.text2, strokeWidth: 1.8, duration: 0.4, onComplete: () => gsap.set(ln, { clearProps: 'stroke,strokeWidth' }) });
+    gsap.to(lab, { fill: COL.text, duration: 0.4 });
+  }
+
   /* the box for a blank arrow along the bottom sits on the arrow, so its menu has room below */
   const onArrow = (d) => ({ x: d.ax, y: d.ay });
 
@@ -64,9 +208,10 @@
       const all = [d8, d10, d6, dL, dB];
       hide(...all);
       const sqOut = f.edge('sqo', [[0, 0], [0, 8], [8, 8], [8, 0], [0, 0]], COL.gold, 5);
-      const t1 = f.ticks('tk1', [0, 8], [8, 8]), t2 = f.ticks('tk2', [0, 0], [0, 8]);
+      // a square: the same mark on each of its four sides says they are all equal
+      const sqTicks = [f.ticks('tk1', [0, 8], [8, 8]), f.ticks('tk2', [0, 0], [0, 8]), f.ticks('tk3', [8, 0], [8, 8]), f.ticks('tk4', [0, 0], [8, 0])];
       const bottom = f.edge('bot', [[0, 0], [18, 0]], COL.ok, 6);
-      hide(t1, t2);
+      hide(...sqTicks);
 
       /* the lengths we know, one at a time; "Find the missing lengths" brings the blanks */
       await c.wait(G.T.SHORT);
@@ -81,17 +226,20 @@
         onWrong: () => { B.lit(d8); trace(sqOut, 0.5); } });
       only(all, [d8, d10, d6, dL]);
       await ask(q1, dL, 'tapBox', 'glowing');
-      /* why: "A square has equal sides. So this side is also 8 cm." */
+      unlit(d8);
+      /* why: "A square has equal sides. So this side is also 8 cm." The square is outlined in
+         gold, all four sides get the same mark, and on "8" this side's answer becomes a label
+         like the top's: both 8 cm, both lit in the square's gold */
       await UI.say('l1a', 'top', { at: [
         ['square', () => { only(all, [d8, dL]); loose(B.focus(f, ['sq'], 0.3)); trace(sqOut, 0.7); }],
-        ['equal sides', () => { B.pop(t1); B.pop(t2); }],
-        ['this side', () => nod(q1.el)],
-        ['8', () => { B.lit(d8); nod(d8.label, 1.18); }],
+        ['equal sides', () => sqTicks.forEach((t, i) => setTimeout(() => B.pop(t), i * 90))],
+        ['this side', () => { B.lit(dL, true, COL.gold); nod(dL.label, 1.18); }],
+        ['8', () => { B.lit(d8, true, COL.gold); nod(d8.label, 1.18); }],
       ] });
       await c.wait(G.T.BEAT);
-      G.go([sqOut, t1, t2], { opacity: 0, duration: 0.4 });
+      G.go([sqOut, ...sqTicks], { opacity: 0, duration: 0.4 });
       loose(B.unfocus(f));
-      unlit(d8);
+      unlit(d8, dL);
       only(all, [d8, d10, d6, dL]);
       await c.wait(G.T.SHORT);
 
@@ -99,14 +247,13 @@
       const q2 = UI.lengthBox({ ...onArrow(dB), w: BW, options: ['10 cm', '18 cm', '16 cm'], answer: '18 cm', hints: ['hl1b'], hidden: true,
         onWrong: () => { B.lit(d8); B.lit(d10); } });
       await ask(q2, dB, 'nextLen', 'this length');
-      /* why: "8 + 10 = 18 cm": each number lights and flies down to the box as it is said */
+      /* why: "8 + 10 = 18 cm", built where the answer is: 8 and 10 fly in from their sides, fuse,
+         and 18 cm comes out as the whole bottom is traced */
       unlit(d8, d10);
-      const to = G.worldToStage(dB.ax, dB.ay);
-      await UI.say('l1b', 'top', { at: [
-        ['8', () => { only(all, [d8, d10, dB]); B.lit(d8); loose(UI.fly(d8.label, '8', to)); }],
-        ['10', () => { B.lit(d10); loose(UI.fly(d10.label, '10', to)); }],
-        ['18', () => { trace(bottom, 0.6); nod(q2.el); }],
-      ] });
+      await sumInto(c, 'l1b', q2, dB,
+        { word: '8', t: '8', from: d8, bend: -1, lit: () => { only(all, [d8, d10, dB]); B.lit(d8); } },
+        { word: '10', t: '10', from: d10, bend: 1, lit: () => B.lit(d10) },
+        '18 cm', () => trace(bottom, 0.6));
       await c.wait(G.T.BEAT);
       unlit(d8, d10);
       only(all);
@@ -134,10 +281,19 @@
       await c.wait(G.T.SHORT);
       await G.revealFig(f, 1.0);
       await c.wait(G.T.SHORT);
-      await popDims(c, [d14, d15]);
+      /* the width: "The bottom is 14 cm wide." The bottom is traced as its label comes */
+      gsap.set(d14.g, { opacity: 1 });
+      gsap.set(d14.label, { opacity: 0 });
+      await UI.say('l2width', 'top', { at: [['bottom', () => { B.lit(d14); loose(B.pop(d14.label, 0.32)); }]] });
+      await c.wait(G.T.BEAT);
+      unlit(d14);
+      await c.wait(G.T.SHORT);
+      /* the total height: through the middle first, then out to the right, then its value */
+      await teachHeight(c, f, d15, 7, '15 cm');
+      await c.wait(G.T.SHORT);
       let blanks = Promise.resolve();
       const drawBlanks = async () => {
-        await B.drawMark(dR, 0.45);
+        await B.drawMark(dR, 0.8);
         await c.wait(G.T.SHORT);
         await popDims(c, [dH]);
       };
@@ -145,21 +301,26 @@
       await blanks;
 
       /* 1. the radius */
-      const q1 = UI.lengthBox({ x: f.X(10.5), y: f.Y(8) - 30, w: BW, options: ['14 cm', '7 cm', '15 cm'], answer: '7 cm', hints: ['hl2a'], hidden: true,
+      const at1 = { x: f.X(10.5), y: f.Y(8) - 38 };   // above the radius, clear of it and its ends
+      // its menu opens upward, so the radius under the box stays in view while choosing
+      const q1 = UI.lengthBox({ ...at1, w: BW, up: true, options: ['14 cm', '7 cm', '15 cm'], answer: '7 cm', hints: ['hl2a'], hidden: true,
         onWrong: () => { B.lit(d14); trace(diam, 0.4); } });
       only(all, [d15, d14, dR]);
-      await ask(q1, dR, 'tapBox', 'glowing');
+      // "This dashed line is the radius. Choose its length." The radius is picked out on its name
+      const radOn = (on) => { gsap.set(dR.line, { filter: on ? 'url(#edgeGlow)' : 'none' }); gsap.to(dR.line, { strokeWidth: on ? 5 : 3.5, duration: 0.3 }); };
+      await ask(q1, dR, 'l2ask', 'Choose', [['radius', () => { radOn(true); loose(B.pulse(dR.dot, 1)); }]], { f, at: { x: at1.x, y: f.Y(8) - 22 } });
+      radOn(false);
       /* why: "The radius is half the diameter. 14 ÷ 2 = 7 cm" */
       unlit(d14);
       const halfL = f.inLabel('hl', semi, 3.5, 9.3, '7 cm', 'word-gold');
       const mid = f.ticks('mid', [7, 7.6], [7, 8.4]);
       hide(halfL, mid, diam);
       await UI.say('l2a', 'top', { at: [
-        ['radius', () => nod(q1.el)],
+        ['radius', () => nod(q1.label, 1.18)],
         ['diameter', () => { only(all, [d14, dR]); B.lit(d14); trace(diam, 0.6); }],
         // the halving mark on "divided"; the half's length only when "7" is said
         ['divided', () => { G.Audio.sfx('split'); B.pop(mid); }],
-        ['7', () => { B.pop(halfL); nod(q1.el); }],
+        ['7', () => { B.pop(halfL); nod(q1.label, 1.18); }],
       ] });
       await c.wait(G.T.BEAT);
       G.go([diam, halfL, mid], { opacity: 0, duration: 0.4 });
@@ -170,7 +331,7 @@
       /* 2. the height of the rectangle. "Now find this length." */
       const pH = G.boxAt(dH, BW);
       const q2 = UI.lengthBox({ x: pH.x, y: pH.y, w: BW, options: ['15 cm', '8 cm', '1 cm'], answer: '8 cm', hints: ['hl2b'], hidden: true,
-        onWrong: () => B.lit(d15) });
+        onWrong: () => B.lit(d15, true, G.EDGE.height) });
       await ask(q2, dH, 'nextLen', 'this length');
       /* why: "The semicircle is 7 cm tall. 15 − 7 = 8 cm" */
       unlit(d15);
@@ -180,9 +341,9 @@
       await UI.say('l2b', 'top', { at: [
         ['semicircle', () => { only(all, [d15, dH]); loose(B.focus(f, ['semi'], 0.35)); }],
         ['7', () => { loose(B.drawMark(up, 0.5).then(() => B.pop(upL))); }],
-        ['15', () => { loose(B.unfocus(f)); B.lit(d15); }],
+        ['15', () => { loose(B.unfocus(f)); B.lit(d15, true, G.EDGE.height); }],
         ['minus 7', () => nod(upL, 1.2)],
-        ['8', () => { trace(side, 0.5); nod(q2.el); }],
+        ['8', () => { trace(side, 0.5); nod(dH.label, 1.18); }],
       ] });
       await c.wait(G.T.BEAT);
       // the working has done its job: it goes, and the figure is left with its lengths
@@ -208,10 +369,17 @@
       const all = [d16, d10, d8, th, dT, dB];
       hide(...all);
       const sqOut = f.edge('sq', [[0, 0], [0, 10], [10, 10], [10, 0], [0, 0]], COL.gold, 5);
-      const ticks = [f.ticks('a', [0, 0], [0, 10]), f.ticks('b', [0, 0], [10, 0]), f.ticks('c', [0, 10], [10, 10]), f.ticks('d', [10, 5], [10, 10])];
+      const ticks = [f.ticks('a', [0, 0], [0, 10]), f.ticks('b', [0, 0], [10, 0]), f.ticks('c', [0, 10], [10, 10]), f.ticks('d', [10, 0], [10, 10])]   // each mark at its side's middle, like the others;
+      /* the bottom in its two parts, each measured on the bottom itself: 10 cm under the square,
+         8 cm under the rectangle, with a short cap across the bottom where each part starts and
+         ends (the middle one is where the square stops and the rectangle begins) */
       const sq10 = f.dimH('sq10', 0, 10, 0, -26, '10 cm', { ext: false });
+      const seg8 = f.dimH('seg8', 10, 18, 0, -26, '8 cm', { ext: false });
+      const caps = [0, 10, 18].map((x) => G.S('line', { x1: f.X(x), y1: f.Y(0) - 10, x2: f.X(x), y2: f.Y(0) + 10, class: 'seg-cap' }, f.gMarks));
+      const parts = [sq10, seg8];
+      const popCaps = (...ks) => ks.forEach((k) => G.goFrom(caps[k], { opacity: 0, scaleY: 0.2, transformOrigin: '50% 50%' }, { opacity: 1, scaleY: 1, duration: 0.3, ease: 'back.out(2.2)' }));
       const bottom = f.edge('bot', [[0, 0], [18, 0]], COL.ok, 6);
-      hide(...ticks, sq10);
+      hide(...ticks, ...parts, ...caps);
 
       await c.wait(G.T.SHORT);
       await G.revealFig(f, 1.1);
@@ -236,7 +404,7 @@
       await UI.say('l3a', 'top', { at: [
         ['16', () => { only(all, [d16, d10, th, dT]); B.lit(d16); }],
         ['10', () => B.lit(d10)],
-        ['6', () => { loose(B.focus(f, ['tri'], 0.35)); nod(q1.el); }],
+        ['6', () => { loose(B.focus(f, ['tri'], 0.35)); nod(dT.label, 1.18); }],
       ] });
       await c.wait(G.T.BEAT);
       unlit(d16, d10);
@@ -248,8 +416,9 @@
       await UI.say('l3sq', 'top', { at: [
         ['square', () => { only(all, [d10]); loose(B.focus(f, ['sq'], 0.3)); trace(sqOut, 0.8); ticks.forEach((t) => B.pop(t)); }],
         // the arrow on "bottom side"; its length only when "10" is said
-        ['bottom side', () => { gsap.set(sq10.label, { opacity: 0 }); B.lit(sq10, true, COL.cyanH); B.pop(sq10.g); }],
-        ['10', () => { B.pop(sq10.label); B.lit(d10); nod(d10.label, 1.18); }],
+        // the two equal sides light in the square's gold, as in challenge 1
+        ['bottom side', () => { gsap.set(sq10.label, { opacity: 0 }); B.lit(sq10, true, COL.gold); B.pop(sq10.g); popCaps(0, 1); }],
+        ['10', () => { B.pop(sq10.label); B.lit(d10, true, COL.gold); nod(d10.label, 1.18); }],
       ] });
       await c.wait(G.T.BEAT);
       G.go([sqOut, ...ticks], { opacity: 0, duration: 0.4 });
@@ -258,22 +427,59 @@
       only(all, [d16, d10, d8, th, dT]);
       await c.wait(G.T.SHORT);
 
-      /* 2. the bottom. "Now find this length." */
-      const q2 = UI.lengthBox({ ...onArrow(dB), w: BW, options: ['10 cm', '18 cm', '24 cm'], answer: '18 cm', hints: ['hl3b'], hidden: true,
-        onWrong: () => { B.lit(d8); B.lit(sq10, true, COL.gold); } });
-      await ask(q2, dB, 'nextLen', 'this length');
-      /* why: "10 + 8 = 18 cm": each number lights and flies down to the box as it is said */
-      unlit(d8, sq10);
-      const to = G.worldToStage(dB.ax, dB.ay);
-      await UI.say('l3b', 'top', { at: [
-        ['10', () => { only(all.concat(sq10), [sq10, d8, dB]); B.lit(sq10, true, COL.gold); loose(UI.fly(sq10.label, '10', to)); }],
-        ['8', () => { B.lit(d8); loose(UI.fly(d8.label, '8', to)); }],
-        ['18', () => { trace(bottom, 0.6); nod(q2.el); }],
+      /* the rest of the bottom: "The rectangle's top and bottom are the same length: 8 cm."
+         The top's 8 cm (lit) is carried straight down the rectangle onto its bottom, edge and
+         label together, and stays there as the bottom's second part */
+      const C8 = G.EDGE.h;
+      let carried = null;
+      const carry = () => carried || (carried = (async () => {
+        const ghost = f.edge('carry8', [[10, 5], [18, 5]], C8, 6);
+        gsap.set(ghost, { opacity: 1, filter: 'url(#edgeGlow)' });
+        const tag = d8.label.cloneNode(true);
+        f.gTop.appendChild(tag);
+        gsap.set(tag, { fill: C8 });
+        G.Audio.sfx('whoosh');
+        const dur = G.reduced ? 0.01 : 1.0;
+        await Promise.all([
+          G.to(ghost, { y: f.Y(0) - f.Y(5), duration: dur, ease: 'power2.inOut' }),
+          G.to(tag, { attr: { y: seg8.ly }, duration: dur, ease: 'power2.inOut' }),
+        ]);
+        // it lands as the bottom's second part, in the same colour
+        gsap.set(seg8.g, { opacity: 1 });
+        gsap.set(seg8.label, { fill: C8, opacity: 1 });
+        gsap.set(seg8.line, { stroke: C8, opacity: 1 });
+        seg8.litAs = C8;
+        ghost.remove(); tag.remove();
+        G.Audio.sfx('drop');
+      })());
+      await UI.say('l3rect', 'top', { at: [
+        // (the bottom's second part is not shown yet: it comes down from the top)
+        ['top', () => { only(all.concat(sq10), [d8, sq10]); loose(B.focus(f, ['rc'], 0.3)); B.lit(d8); nod(d8.label, 1.18); }],
+        ['bottom', () => loose(carry())],
+        ['8', () => { popCaps(2); nod(seg8.label, 1.18); }],
       ] });
+      await carry();
       await c.wait(G.T.BEAT);
-      unlit(d8, sq10);
-      only(all.concat(sq10));
-      G.go(bottom, { opacity: 0, duration: 0.5 });
+      loose(B.unfocus(f));
+      unlit(d8, seg8);
+      only(all.concat(parts), [d16, d10, d8, th, dT, ...parts]);
+      await c.wait(G.T.SHORT);
+
+      /* 2. the bottom, now seen as its two parts. "Now find this length." */
+      const q2 = UI.lengthBox({ ...onArrow(dB), w: BW, options: ['10 cm', '18 cm', '24 cm'], answer: '18 cm', hints: ['hl3b'], hidden: true,
+        onWrong: () => { B.lit(sq10, true, COL.gold); B.lit(seg8); } });
+      await ask(q2, dB, 'nextLen', 'this length');
+      /* why: "10 + 8 = 18 cm", built where the answer is: each number flies from its own part of
+         the bottom (10 in the square's gold, 8 in the rectangle's cyan), and as they fuse the
+         whole bottom is traced as one 18 cm side */
+      unlit(sq10, seg8);
+      await sumInto(c, 'l3b', q2, dB,
+        { word: '10', t: '10', from: sq10, c: COL.gold, bend: -1, lit: () => { only(all.concat(parts), [...parts, dB]); B.lit(sq10, true, COL.gold); } },
+        { word: '8', t: '8', from: seg8, bend: 1, lit: () => B.lit(seg8) },
+        '18 cm', () => { unlit(sq10, seg8); trace(bottom, 0.6); });
+      await c.wait(G.T.BEAT);
+      only(all.concat(parts));
+      G.go([bottom, ...caps], { opacity: 0, duration: 0.5 });
       await UI.next();
     },
   });
@@ -375,7 +581,7 @@
         ['20', () => B.lit(d20)],
         ['minus 2', () => flash(bandsLR[0])],
         ['minus 2', () => flash(bandsLR[1])],
-        ['16', () => nod(q1.el)],
+        ['16', () => nod(dIL.label, 1.18)],
       ] });
       await c.wait(G.T.BEAT);
       G.go(bandsLR, { opacity: 0, duration: 0.4 });
@@ -398,7 +604,7 @@
         ['14', () => B.lit(d14)],
         ['minus 2', () => flash(bandsTB[0])],
         ['minus 2', () => flash(bandsTB[1])],
-        ['10', () => nod(q2.el)],
+        ['10', () => nod(dIW.label, 1.18)],
       ] });
       await c.wait(G.T.BEAT);
       G.go(bandsTB, { opacity: 0, duration: 0.4 });
@@ -440,10 +646,11 @@
       await blanks;
 
       /* 1. the big radius */
-      const q1 = UI.lengthBox({ x: 884, y: 262, w: BW, options: ['28 cm', '14 cm', '56 cm'], answer: '14 cm', hints: ['hl5a'], hidden: true,
+      const at1 = { x: 884, y: 262 }, at2 = { x: 636, y: 456 };
+      const q1 = UI.lengthBox({ ...at1, w: BW, options: ['28 cm', '14 cm', '56 cm'], answer: '14 cm', hints: ['hl5a'], hidden: true,
         onWrong: () => { B.lit(d28); trace(diam, 0.5); } });
       only(all, [d28, t4, t4l, rO]);
-      await ask(q1, rO, 'tapBox', 'glowing');
+      await ask(q1, rO, 'tapBox', 'glowing', [], { f, at: at1 });
       /* why: "The radius is half the diameter. 28 ÷ 2 = 14 cm" */
       unlit(d28);
       const mid = f.ticks('mid', [0, -0.6], [0, 0.6]);
@@ -451,11 +658,11 @@
       const hR = f.inLabel('hR', disc, 5, -1.7, '14 cm', 'word-gold');
       hide(mid, hL, hR, diam);
       await UI.say('l5a', 'top', { at: [
-        ['radius', () => nod(q1.el)],
+        ['radius', () => nod(q1.label, 1.18)],
         ['diameter', () => { only(all, [d28, rO]); B.lit(d28); trace(diam, 0.7); }],
         // the halving mark on "divided"; the two halves' lengths only when "14" is said
         ['divided', () => { G.Audio.sfx('split'); B.pop(mid); }],
-        ['14', () => { B.pop(hL); B.pop(hR); nod(q1.el); }],
+        ['14', () => { B.pop(hL); B.pop(hR); nod(q1.label, 1.18); }],
       ] });
       await c.wait(G.T.BEAT);
       G.go([diam, mid, hL, hR], { opacity: 0, duration: 0.4 });
@@ -464,9 +671,9 @@
       await c.wait(G.T.SHORT);
 
       /* 2. the small radius. "Now find this length." */
-      const q2 = UI.lengthBox({ x: 636, y: 456, w: BW, options: ['10 cm', '18 cm', '24 cm'], answer: '10 cm', hints: ['hl5b'], hidden: true,
+      const q2 = UI.lengthBox({ ...at2, w: BW, options: ['10 cm', '18 cm', '24 cm'], answer: '10 cm', hints: ['hl5b'], hidden: true,
         onWrong: () => { loose(B.pulse(t4l)); } });
-      await ask(q2, rI, 'nextLen', 'this length');
+      await ask(q2, rI, 'nextLen', 'this length', [], { f, at: at2 });
       /* why: along the big radius, 4 cm is ring and the rest is the small radius.
          "Take away the 4 cm ring. 14 − 4 = 10 cm" */
       const a = Math.PI / 6;
@@ -478,9 +685,9 @@
       hide(rl, il);
       await UI.say('l5b', 'top', { at: [
         ['ring', () => { only(all, [t4, t4l, rO]); trace(ringSeg, 0.4); B.pop(rl); }],
-        ['14', () => nod(q1.el)],
+        ['14', () => nod(q1.label, 1.18)],
         ['minus 4', () => { nod(rl, 1.25); nod(t4l, 1.2); }],
-        ['10', () => { trace(inSeg, 0.5); B.pop(il); nod(q2.el); }],
+        ['10', () => { trace(inSeg, 0.5); B.pop(il); nod(q2.label, 1.18); }],
       ] });
       await c.wait(G.T.BEAT);
       // the working has done its job: it goes, and the figure is left with its lengths

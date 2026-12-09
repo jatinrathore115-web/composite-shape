@@ -268,10 +268,14 @@
      The screen stops at once (voice, waits, Swifty's moves), fades out quickly, and the
      other screen starts from its beginning. Back is off on the first screen, Next on the last. */
   const navBack = G.$('#navBack'), navNext = G.$('#navNext');
+  const navCur = G.$('#navCount .cur');
+  G.$('#navCount .all').textContent = SCENES.length;
   let navBusy = false;
+  /* i: the screen showing, or the one Back / Next is going to (the count turns over at the tap) */
   function navSync(i) {
     navBack.disabled = navBusy || i <= 0;
     navNext.disabled = navBusy || i >= SCENES.length - 1;
+    navCur.textContent = i + 1;
   }
   async function navTo(step) {
     const i = SCENES.findIndex((s) => s.id === G.current) + step;

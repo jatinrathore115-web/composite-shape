@@ -369,13 +369,16 @@
           const q = QS[p.id];
           await UI.say(q.vo, 'top', { at: [[q.word, () => glowPart(p)]] });
           const y = ROW0 + n * ROWH;
-          const lbl = H('div', { class: 'small-row-lbl', style: `left:${x0}px;top:${y + 12}px` }, UI.layer, `<span class="${p.own === 'blue' ? 'c-blue' : 'c-purple'}">${p.name}</span>`);
+          const lbl = H('div', { class: 'small-row-lbl', style: `left:${x0}px;top:${y + 12}px` }, UI.layer, `<span class="c-${p.own}">${p.name}</span>`);
           G.goFrom(lbl, { opacity: 0, x: -10 }, { opacity: 1, x: 0, duration: 0.3 });
           const dd = UI.dropdown({ parent: UI.layer, x: x0 + 140, y, w: 160, h: 46, options: q.opts, answer: q.ans, hints: [q.hint] });
           gsap.from(dd.el, { opacity: 0, x: -10, duration: 0.3, clearProps: 'opacity,x' });
           await c.wait(G.T.SHORT);
           await dd.activate();
+          await dd.settled;   // the answer is plain text before its working is written beside it
           const calc = H('div', { class: 'small-row-lbl', style: `left:${x0 + 312}px;top:${y + 12}px;color:#A9C4E4;font-family:Inter,sans-serif;font-weight:600` }, UI.layer, '= ' + q.calc);
+          // the answer becomes plain text: its working closes up to it
+          dd.melted.then(({ right, dur }) => G.go(calc, { left: right + 12, duration: dur, ease: 'power2.inOut' }));
           await G.fromTo(calc, { opacity: 0, x: -8 }, { opacity: 1, x: 0, duration: 0.3 });
           holdSides(p, false);  // the working "= l × w" is written; the lengths rest again
           done.push(p);
@@ -501,10 +504,10 @@
         G.go(base, { opacity: 0, duration: 0.3 });
         G.go([h.g, hl], { opacity: 0.3, duration: 0.3 });     // the parallelogram's height rests
       }], [
-        ['<span class="c-gold">½</span>', 'Half'],
-        ['<span class="c-gold">&nbsp;×&nbsp;22/7</span>', 'times 22'],
-        ['<span class="c-gold">&nbsp;×&nbsp;7</span>', 'times 7', () => { loose(B.drawMark(rad, 0.5).then(() => B.pop(rl))); }],
-        ['<span class="c-gold">&nbsp;×&nbsp;7</span>', 'times 7'],
+        ['<span class="c-mint">½</span>', 'Half'],
+        ['<span class="c-mint">&nbsp;×&nbsp;22/7</span>', 'times 22'],
+        ['<span class="c-mint">&nbsp;×&nbsp;7</span>', 'times 7', () => { loose(B.drawMark(rad, 0.5).then(() => B.pop(rl))); }],
+        ['<span class="c-mint">&nbsp;×&nbsp;7</span>', 'times 7'],
         ['&nbsp;=&nbsp;', 'equals'],
         ['<b>77 cm²</b>', '77'],
       ]);

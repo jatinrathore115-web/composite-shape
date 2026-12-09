@@ -33,12 +33,18 @@
   const ROW_TRAY = ROW_FORMULA + BOX_H + GAP;     // the formula cards wait here
   const MID = BASE - CELL / 2;                    // every shape's centre line
   const SHAPES = [
-    { id: 'par', h: 130, name: 'Parallelogram', formula: 'base × height', vo: 'sumPar', d: (f) => f.poly([[-82, 0], [48, 0], [82, 130], [-48, 130]]) },
-    { id: 'cir', h: 136, name: 'Circle', formula: 'π × radius²', vo: 'sumCircle', d: (f) => f.circle(0, 68, 68) },
-    { id: 'tri', h: 140, name: 'Triangle', formula: '½ × base × height', vo: 'sumTri', d: (f) => f.poly([[-80, 0], [80, 0], [0, 140]]) },
-    { id: 'sq', h: 140, name: 'Square', formula: 'side × side', vo: 'sumSquare', d: (f) => f.rect(-70, 0, 140, 140) },
-    { id: 'rec', h: 115, name: 'Rectangle', formula: 'length × breadth', vo: 'sumRect', d: (f) => f.rect(-95, 0, 190, 115) },
+    { id: 'par', hue: 'mango', h: 130, name: 'Parallelogram', formula: 'base × height', vo: 'sumPar', d: (f) => f.poly([[-82, 0], [48, 0], [82, 130], [-48, 130]]) },
+    { id: 'cir', hue: 'aqua', h: 136, name: 'Circle', formula: 'π × radius²', vo: 'sumCircle', d: (f) => f.circle(0, 68, 68) },
+    { id: 'tri', hue: 'sun', h: 140, name: 'Triangle', formula: '½ × base × height', vo: 'sumTri', d: (f) => f.poly([[-80, 0], [80, 0], [0, 140]]) },
+    { id: 'sq', hue: 'mint', h: 140, name: 'Square', formula: 'side × side', vo: 'sumSquare', d: (f) => f.rect(-70, 0, 140, 140) },
+    { id: 'rec', hue: 'coral', h: 115, name: 'Rectangle', formula: 'length × breadth', vo: 'sumRect', d: (f) => f.rect(-95, 0, 190, 115) },
   ];
+  /* Each shape wears its own bright colour (hue), kept from the matching through the formulas
+     showcase, so it is the same shape all along; its outline is the light rim of that colour. The
+     name cards, the drop zones and their hover stay one neutral style: the colour gives nothing
+     of the answer away, the geometry does. Only once a name is matched does it take a small bar
+     of its shape's colour. */
+  const paint = (f, p, s) => { f.outlineEl.style.stroke = G.INK[s.hue].ink; p.own = s.hue; };
   const NAME_ORDER = ['sq', 'tri', 'rec', 'cir', 'par'];
   const FORMULA_ORDER = ['sq', 'cir', 'par', 'rec', 'tri'];
   const byId = (id) => SHAPES.find((s) => s.id === id);
@@ -86,9 +92,9 @@
       const figs = SHAPES.map((s, i) => {
         // centred in its cell, so all five share one centre line (a shorter shape is not left low)
         const f = new G.Fig(c.board, { u: 1, ox: COLS[i], oy: BASE - (CELL - s.h) / 2 });
-        const p = f.part(s.id, s.d(f), 'blue');
-        p.own = 'blue';
+        const p = f.part(s.id, s.d(f), s.hue);
         f.outline(s.d(f));
+        paint(f, p, s);
         gsap.set([p.g, f.outlineEl], { opacity: 0 });
         return { s, f, p, i };
       });
@@ -132,7 +138,7 @@
         m1 = UI.dragMatch({
           cards: NAME_ORDER.map((id) => ({ id, label: byId(id).name })),
           zones: nameZones, cardW: BOX_W, cardY: ROW_FORMULA + BOX_H / 2, cardXs: COLS, cls: 'name',
-          onMatch: (z) => glowShape(z.accept),
+          onMatch: (z, k) => { glowShape(z.accept); k.el.style.setProperty('--acc', G.INK[byId(z.accept).hue].fill); k.el.classList.add('acc'); },
         });
       };
       await UI.say('dragNames', 'top', { at: [['name', makeNames]] });
@@ -201,8 +207,10 @@
       this.svg = S('g', { class: 'fs-grp' }, board);
       const f = (this.f = new G.Fig(this.svg, { u: 1, ox: 0, oy: s.h / 2 }));   // centred on (0, 0)
       this.halo = S('path', { d: s.d(f), class: 'fs-halo' }, f.gShadow);
-      this.p = f.part(s.id, s.d(f), 'blue');
+      this.p = f.part(s.id, s.d(f), s.hue);
       f.outline(s.d(f));
+      paint(f, this.p, s);
+      this.halo.style.stroke = G.INK[s.hue].fill;   // its glow in its own colour
       this.box = H('div', { class: 'fs-grp', 'aria-hidden': 'true' }, UI.layer);
       this.name = H('div', { class: 'fs-name', style: `top:${FS.NAME_DY}px` }, this.box);
       this.name.textContent = s.name;

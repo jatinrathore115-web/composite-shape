@@ -18,7 +18,7 @@
     /* rectangle 14 × 8 with a semicircle (r 7) on top (pages 19–22, 43–47) */
     SEMI: {
       parts: [
-        { id: 'semi', color: 'gold', name: 'Semicircle', d: (f) => f.semi(7, 8, 7) },
+        { id: 'semi', color: 'mango', name: 'Semicircle', d: (f) => f.semi(7, 8, 7) },
         { id: 'rc', color: 'blue', name: 'Rectangle', d: (f) => f.rect(0, 0, 14, 8) },
       ],
       outline: (f) => `M${f.X(0)} ${f.Y(0)} L${f.X(14)} ${f.Y(0)} L${f.X(14)} ${f.Y(8)} A${7 * f.u} ${7 * f.u} 0 0 0 ${f.X(0)} ${f.Y(8)} Z`,
@@ -27,9 +27,9 @@
     /* triangle (b 10, h 6) on a 10 × 10 square, with an 8 × 5 extension (pages 23–26, 48–50) */
     HOUSE: {
       parts: [
-        { id: 'tri', color: 'gold', name: 'Triangle', d: (f) => f.poly([[0, 10], [10, 10], [5, 16]]) },
+        { id: 'tri', color: 'sun', name: 'Triangle', d: (f) => f.poly([[0, 10], [10, 10], [5, 16]]) },
         { id: 'sq', color: 'blue', name: 'Square', d: (f) => f.rect(0, 0, 10, 10) },
-        { id: 'rc', color: 'purple', name: 'Rectangle', d: (f) => f.rect(10, 0, 8, 5) },
+        { id: 'rc', color: 'coral', name: 'Rectangle', d: (f) => f.rect(10, 0, 8, 5) },
       ],
       outline: (f) => f.poly([[0, 0], [18, 0], [18, 5], [10, 5], [10, 10], [5, 16], [0, 10]]),
       div: [[[0, 10], [10, 10]], [[10, 0], [10, 5]]],
@@ -61,7 +61,7 @@
     /* parallelogram (b 14, h 10, slant 4) with a semicircle on its top side (page 72) */
     FINAL: {
       parts: [
-        { id: 'semi', color: 'gold', name: 'Semicircle', d: (f) => f.semi(11, 10, 7) },
+        { id: 'semi', color: 'mint', name: 'Semicircle', d: (f) => f.semi(11, 10, 7) },
         { id: 'par', color: 'blue', name: 'Parallelogram', d: (f) => f.poly([[0, 0], [14, 0], [18, 10], [4, 10]]) },
       ],
       outline: (f) => `M${f.X(0)} ${f.Y(0)} L${f.X(14)} ${f.Y(0)} L${f.X(18)} ${f.Y(10)} A${7 * f.u} ${7 * f.u} 0 0 0 ${f.X(4)} ${f.Y(10)} Z`,

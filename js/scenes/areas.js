@@ -46,6 +46,8 @@
       const lbl = H('div', { class: 'lbl' }, r, labelHTML);
       const d = UI.dropdown({ parent: r, x: 0, y: 40, w: 190, ...dd });
       const calc = H('div', { class: 'calc' }, r);
+      // the answer becomes plain text: its working closes up to it ("64 cm² = 8 × 8")
+      d.melted.then(({ right, dur }) => G.go(calc, { left: right + 14, duration: dur, ease: 'power2.inOut' }));
       G.goFrom(r, { opacity: 0, x: 24 }, { opacity: 1, x: 0, duration: 0.45, ease: 'power3.out' });
       Array.from(p.querySelectorAll('.prow')).forEach((x) => { if (x !== r) x.classList.add('past'); });
       return { r, lbl, dd: d, calc, box: d.el };
@@ -62,6 +64,7 @@
     const row = p.row(labelHTML, dd);
     await c.wait(G.T.SHORT);
     await row.dd.activate();
+    await row.dd.settled;   // the answer is plain text before its working is written beside it
     return row;
   }
   /* The working of a total, built where its numbers land: "= a + b" is laid out in the row
@@ -168,7 +171,7 @@
       const r1 = await ask(c, p, 'qSemi', [['semicircle', () => {
         loose(G.splitColours(f)); loose(B.focus(f, ['semi'])); only(dims, [rad, radL]);
         G.go(radL, { scale: 1.15, transformOrigin: '50% 50%', duration: 0.3, yoyo: true, repeat: 1 });
-      }]], 'The area of the <em class="c-gold">semicircle</em> is', { options: ['154 cm²', '77 cm²', '22 cm²'], answer: '77 cm²', hints: ['hSemi'] });
+      }]], 'The area of the <em class="c-mango">semicircle</em> is', { options: ['154 cm²', '77 cm²', '22 cm²'], answer: '77 cm²', hints: ['hSemi'] });
       await sayCalc('w2semi', r1, '= <b>½ × 22/7 × 7 × 7</b>', 'Half');
       await c.wait(G.T.BEAT);
 
@@ -184,7 +187,7 @@
       const r3 = await ask(c, p, 'qWhole', [['whole shape', () => { loose(B.unfocus(f)); only(dims); loose(G.outlineGlow(f)); }]],
         'The area of the <em class="c-cyan">whole shape</em> is', { options: ['189 cm²', '266 cm²', '210 cm²'], answer: '189 cm²', hints: ['hAdd'] });
       /* "77 + 112 = 189 cm²": on "189" the two parts settle together */
-      const sum = sumRow(r3, ['77', '+', '112'], ['c-gold', 'c-blue']);
+      const sum = sumRow(r3, ['77', '+', '112'], ['c-mango', 'c-blue']);
       const combine = async () => {
         await sum.landed();
         await G.to(semi.g, { y: -14, duration: 0.3, ease: 'power2.out' });
@@ -231,6 +234,7 @@
       });
       await c.wait(G.T.SHORT);
       await r1.dd.activate();
+      await r1.dd.settled;
       await c.wait(G.T.SHORT);
 
       /* why: "Triangle, 30. Square, 100. Rectangle, 40. Together, 170 square centimetres."
@@ -254,9 +258,9 @@
           res: () => loose(G.fromTo(r, { opacity: 0, x: -6 }, { opacity: 1, x: 0, duration: 0.35, ease: 'power3.out' })),
         };
       };
-      const wT = work(318, '<span class="k">Triangle</span><span class="c-gold">½ × 10 × 6</span>', '30 cm²');
+      const wT = work(318, '<span class="k">Triangle</span><span class="c-sun">½ × 10 × 6</span>', '30 cm²');
       const wS = work(386, '<span class="k">Square</span><span class="c-blue">10 × 10</span>', '100 cm²');
-      const wR = work(454, '<span class="k">Rectangle</span><span class="c-purple">8 × 5</span>', '40 cm²');
+      const wR = work(454, '<span class="k">Rectangle</span><span class="c-coral">8 × 5</span>', '40 cm²');
       /* the shape comes apart before the working is said, one change after another: the lengths
          step aside (they would not line up with the parts), the parts take their own colours,
          then they move apart. The triangle is then lit on its word. */

@@ -216,11 +216,23 @@
   };
 
   /* ---------- Continue ---------- */
+  /* The round button's icon for each label: what the tap does. The label is its name and tooltip. */
+  const NEXT_ICON = {
+    Continue: ['go', 'M4.5 12h15M13 5.5l6.5 6.5-6.5 6.5'],
+    Finish: ['done', 'M5.5 12.5l4.5 4.5 8.5-9.5'],
+    'Play again': ['again', 'M18.5 13.5a6.8 6.8 0 1 1-1.9-6.2M17.4 3.6v4.2h-4.2'],
+  };
+  const nextIcon = btnNext.querySelector('svg'), nextPath = nextIcon.querySelector('path');
   UI.next = (label = 'Continue') => {
-    btnNext.firstChild.nodeValue = label + ' ';
+    const [kind, d] = NEXT_ICON[label] || NEXT_ICON.Continue;
+    nextIcon.setAttribute('class', kind);
+    nextPath.setAttribute('d', d);
+    btnNext.setAttribute('aria-label', label);
+    btnNext.title = label;
     gsap.killTweensOf(btnNext);
     gsap.set(btnNext, { visibility: 'visible' });
-    gsap.fromTo(btnNext, { opacity: 0, x: 20 }, { opacity: 1, x: 0, duration: 0.4, ease: 'power3.out' });
+    if (G.reduced) gsap.fromTo(btnNext, { opacity: 0 }, { opacity: 1, duration: 0.3 });
+    else gsap.fromTo(btnNext, { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.45, ease: 'back.out(1.8)' });
     btnNext.classList.add('show');
     G.Idle.arm(() => { const r = G.rectOf(btnNext); G.Hand.tap(r.x + r.w / 2, r.y + r.h / 2); }, 7000);
     const p = new Promise((res) => {
@@ -417,6 +429,8 @@
         gsap.fromTo(val, { y: -12, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: 'back.out(2)' });
         gsap.fromTo(box, { scale: 1.08 }, { scale: 1, duration: 0.45, ease: 'back.out(2)' });
         resolve(value);
+        // the tick is seen for a moment, then the box gives way to the plain answer
+        if (o.melt !== false) G.wait(o.melt || 1100).then(() => api.melt()).catch(() => {});
       }, 450);
     });
     const live = () => opts.filter((b) => !b.disabled && !b.classList.contains('struck'));
@@ -430,7 +444,8 @@
       menu.classList.remove('hidden');
       // under the box; above it only if the stage has no room below
       const r = G.rectOf(box), mh = menu.offsetHeight;
-      const up = r.y + r.h + 8 + mh > 712 && r.y - 8 - mh > 60;
+      const roomUp = r.y - 8 - mh > 60;
+      const up = o.up ? roomUp : r.y + r.h + 8 + mh > 712 && roomUp;
       const mw = menu.offsetWidth;
       menu.style.left = x + (w - mw) / 2 + 'px';
       menu.style.top = (up ? y - 8 - mh : y + h + 8) + 'px';
@@ -477,12 +492,35 @@
     };
     /* put the answer in without asking (a skipped question) */
     api.fill = (v) => { val.textContent = v; val.classList.remove('q'); box.classList.remove('inactive', 'active'); box.classList.add('done'); gsap.set(box, { opacity: 1 }); };
+    /* An answered box becomes plain text, written like the words around it: its frame and tick
+       melt away, then the value glides to the box's left edge (where the line's words start) and
+       the box shrinks to it. api.melted resolves, as the value starts to glide, with the value's
+       right edge in the parent's coordinates and the glide's length, so whatever is written
+       after the box can close up in step with it. (Boxes on a figure are turned into the
+       figure's own labels instead: lengthBox, js/scenes/lengths.js.) */
+    let melted, settled;
+    api.melted = G.Flow.guard(new Promise((r) => (melted = r)));
+    api.settled = G.Flow.guard(new Promise((r) => (settled = r)));   // ...and when it has come to rest
+    api.melt = async () => {
+      if (box.classList.contains('melt')) return api.melted;
+      box.classList.add('melt');
+      await G.wait(260);
+      const from = val.offsetLeft;
+      box.classList.add('flat');
+      const vw = val.offsetWidth, dur = G.reduced ? 0.01 : 0.45;
+      box.style.width = vw + 'px';
+      const glide = gsap.fromTo(val, { x: from - val.offsetLeft }, { x: 0, duration: dur, ease: 'power2.inOut' });
+      melted({ right: x + vw, dur });
+      await glide;
+      settled();
+      return api.melted;
+    };
     return api;
   };
 
   /* An answer box on the figure (world coords, moves with the camera): a dropdown centred on
      (o.x, o.y). o: { x, y, w, options, answer, hints, onWrong, aria, hidden } */
-  UI.lengthBox = (o) => UI.dropdown({ ...o, parent: UI.anchors, center: true, w: o.w || 124, h: 48,
+  UI.lengthBox = (o) => UI.dropdown({ ...o, parent: UI.anchors, center: true, melt: false, w: o.w || 124, h: 48,
     aria: o.aria || 'Missing length, choose an answer' });
 
   /* ---------- Big stacked options ---------- */
@@ -640,7 +678,105 @@
       .then(() => f.remove());
   };
 
+  /* ---------- A sum built where its answer goes ----------
+     The answered box empties into a slot laid out for the whole sum (e.g. "8 + 10"); each number
+     flies on an arc from its label into its own place in the slot (take), the sign pops in (op),
+     then the parts slide together and fuse, and the result appears in their place (merge). land()
+     carries the result to where the length's label is written and leaves it there for the
+     figure's own label to take over. Every step is started by a word of the voice; merge waits
+     for numbers still in the air, so nothing is cut short.
+     o: { box: the answer's box or label, terms: [{ t, c?, op? }], result: '18 cm' }  (stage coordinates) */
+  UI.sum = (o) => {
+    const hud = $('#hud');
+    const r = G.rectOf(o.box);
+    const slot = H('div', { class: 'sum-slot', style: `left:${r.x + r.w / 2}px;top:${r.y + r.h / 2}px;min-width:${Math.max(r.w + 32, 112)}px;height:${Math.max(r.h, 46)}px` }, hud);
+    const row = H('div', { class: 'sum-row' }, slot);
+    const spans = o.terms.map((tm) => {
+      const s = H('span', { class: 'tk' + (tm.op ? ' op' : '') }, row, esc(tm.t));
+      if (tm.c) s.style.color = tm.c;
+      return s;
+    });
+    const res = H('span', { class: 'tk res' }, slot, esc(o.result));
+    gsap.set(slot, { xPercent: -50, yPercent: -50, opacity: 0 });
+    gsap.set([...spans, res], { opacity: 0 });
+    // what is there (the answer's box or label) gives way to the empty slot in the same place
+    o.box.style.pointerEvents = 'none';
+    gsap.to(o.box, { opacity: 0, scale: 0.94, transformOrigin: '50% 50%', duration: 0.3, ease: 'power2.in' });
+    gsap.to(slot, { opacity: 1, duration: 0.3, ease: 'power2.out' });
+    const centre = (el) => { const b = G.rectOf(el); return { x: b.x + b.w / 2, y: b.y + b.h / 2 }; };
+    /* where the number itself is written in a figure label ("8" of "8 cm"), so it lifts off
+       from exactly over its own digits (stage coordinates); null if the label does not start
+       with it */
+    const digitsOf = (el, t) => {
+      if (!el.getExtentOfChar || !el.textContent.startsWith(t)) return null;
+      try {
+        const a = el.getExtentOfChar(0), b = el.getExtentOfChar(t.length - 1);
+        const m = el.getScreenCTM(), st = $('#stage').getBoundingClientRect();
+        const pt = new DOMPoint((a.x + b.x + b.width) / 2, a.y + a.height / 2).matrixTransform(m);
+        return { x: (pt.x - st.left) / G.scale, y: (pt.y - st.top) / G.scale };
+      } catch (e) { return null; }
+    };
+    const nudge = () => gsap.fromTo(slot, { scale: 1 }, { scale: 1.05, duration: 0.14, yoyo: true, repeat: 1, ease: 'power2.out' });
+    const flights = [];
+    const api = {
+      el: slot,
+      /* number i flies from fromEl on an arc bending to `bend` (-1 left, 1 right) */
+      take(i, fromEl, bend = -1) {
+        const s = spans[i];
+        const p0 = digitsOf(fromEl, s.textContent) || centre(fromEl), p2 = centre(s);
+        const dist = Math.hypot(p2.x - p0.x, p2.y - p0.y);
+        const c = { x: (p0.x + p2.x) / 2 + bend * 0.32 * dist, y: (p0.y + p2.y) / 2 - 0.12 * dist };
+        const f = H('div', { class: 'fly sum-fly', style: `left:0;top:0;color:${s.style.color || ''}` }, hud, esc(s.textContent));
+        gsap.set(f, { xPercent: -50, yPercent: -50, x: p0.x, y: p0.y });
+        A.sfx('fly');
+        const k = { p: 0 };
+        const at = (t) => { const u = 1 - t; return { x: u * u * p0.x + 2 * u * t * c.x + t * t * p2.x, y: u * u * p0.y + 2 * u * t * c.y + t * t * p2.y }; };
+        const p = (G.reduced ? Promise.resolve() : G.to(k, { p: 1, duration: 0.6, ease: 'power2.inOut',
+          onUpdate: () => { const q = at(k.p); gsap.set(f, { x: q.x, y: q.y, scale: 1 + 0.22 * Math.sin(Math.PI * k.p) }); } }))
+          .then(() => {
+            f.remove();
+            gsap.set(s, { opacity: 1 });
+            gsap.fromTo(s, { scale: 1.3 }, { scale: 1, duration: 0.35, ease: 'back.out(2.6)' });
+            A.sfx('drop');
+            nudge();
+          }, (e) => { f.remove(); throw e; });
+        flights.push(p.catch(() => {}));
+        return p;
+      },
+      /* the sign between them */
+      op(i) {
+        gsap.set(spans[i], { opacity: 1 });
+        return G.fromTo(spans[i], { scale: 0.3 }, { scale: 1, duration: 0.3, ease: 'back.out(2.4)' });
+      },
+      /* the parts slide into the middle and fuse; the result appears (onResult: at that moment) */
+      async merge(onResult) {
+        await Promise.all(flights);
+        spans.forEach((s) => gsap.set(s, { opacity: 1 }));   // a part whose word never came
+        const m = centre(row);
+        A.sfx('fuse');
+        await G.to(spans, { x: (i, s) => m.x - centre(s).x, scale: 0.5, opacity: 0, duration: 0.38, ease: 'power2.in' });
+        const burst = H('i', { class: 'sum-burst' }, slot);
+        gsap.fromTo(burst, { scale: 0.3, opacity: 0.9 }, { scale: 1.7, opacity: 0, duration: 0.55, ease: 'power2.out', onComplete: () => burst.remove() });
+        slot.classList.add('done');
+        gsap.set(res, { opacity: 1 });
+        A.sfx('pop');
+        if (onResult) onResult();
+        await G.fromTo(res, { scale: 0.4 }, { scale: 1, duration: 0.45, ease: 'back.out(2.2)' });
+      },
+      /* the result moves to the label's place (stage x, y), the slot fading round it */
+      async land(to) {
+        slot.classList.add('bare');
+        gsap.to(res, { color: COLR.text, duration: 0.45 });
+        await G.to(slot, { left: to.x, top: to.y, duration: 0.45, ease: 'power2.inOut' });
+      },
+      remove() { slot.remove(); },
+    };
+    return api;
+  };
+  const COLR = { text: '#F2F8FF' };
+
   UI.clear = () => {
+    document.querySelectorAll('#hud > .sum-slot').forEach((n) => n.remove());
     UI.layer.innerHTML = '';
     UI.anchors.innerHTML = '';
     tray.innerHTML = '';

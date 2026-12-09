@@ -292,13 +292,21 @@
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const wordsHtml = (t) => esc(t).split(/(\s+)/).map((w) => (w.trim() ? `<span class="w">${w}</span>` : w)).join('');
   let open = false;
+  /* The bubble hugs its line: the lines are balanced (.txt: text-wrap balance), then the bubble
+     shrinks to the longest of them, so a line that wraps leaves no empty band down the right. */
+  const fit = () => {
+    gsap.set(bubble, { width: 'auto', height: 'auto' });
+    let right = 0;
+    txt.querySelectorAll('.w').forEach((w) => { right = Math.max(right, w.offsetLeft + w.offsetWidth); });
+    if (right) gsap.set(bubble, { width: Math.ceil(right + bubble.offsetWidth - txt.clientWidth + 1) });
+  };
 
   /* put a line in the bubble, words hidden; opens the bubble or resizes it to the new line */
   async function setLine(text) {
     if (!open) {
       txt.innerHTML = wordsHtml(text);
       gsap.set(txt.querySelectorAll('.w'), G.UI.WAIT);
-      gsap.set(bubble, { width: 'auto', height: 'auto' });
+      fit();
       open = true;
       G.Audio.sfx('pop');
       fromTip();
@@ -310,13 +318,13 @@
     const old = txt.querySelectorAll('.w');
     if (old.length) await G.Flow.guard(done(gsap.to(old, { opacity: 0, y: -8, duration: 0.25, stagger: 0.02, ease: 'power1.in' })));
     const w0 = bubble.offsetWidth, h0 = bubble.offsetHeight;
-    gsap.set(bubble, { width: 'auto', height: 'auto' });
     txt.innerHTML = wordsHtml(text);
     gsap.set(txt.querySelectorAll('.w'), G.UI.WAIT);
+    fit();
     const w1 = bubble.offsetWidth, h1 = bubble.offsetHeight;
     // height grows upwards: the bubble hangs from its bottom edge, where the tail is
     gsap.fromTo(bubble, { width: w0, height: h0 }, { width: w1, height: h1, duration: PACE.swap, ease: 'power2.inOut',
-      onComplete: () => gsap.set(bubble, { width: 'auto', height: 'auto' }) });
+      onComplete: () => gsap.set(bubble, { height: 'auto' }) });
     // the next line starts while the bubble is still growing, so it is never seen empty
     return G.wait(PACE.swap * 600);
   }

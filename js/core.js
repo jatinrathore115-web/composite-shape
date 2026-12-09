@@ -112,7 +112,17 @@
       const t = this.token;
       return Promise.resolve(p).then((v) => { if (t !== this.token) throw CANCEL; return v; });
     },
-    wait(ms) { return this.guard(new Promise((r) => setTimeout(r, (ms * G.PACE) / G.timeScale))); },
+    /* a wait on GSAP's clock (not setTimeout), so pausing the lesson (G.Pause) freezes the waits
+       with the tweens, and resuming carries on from the same point. The global time scale
+       (G.timeScale: test speed, reduced motion) applies to it as to the tweens. */
+    wait(ms) {
+      return this.guard(new Promise((r) => {
+        // ended with the scene: it still settles, so the stale await throws CANCEL as before
+        const h = { kill: () => { d.kill(); r(); } };
+        const d = gsap.delayedCall((ms * G.PACE) / 1000, () => { this.live.delete(h); r(); });
+        this.live.add(h);
+      }));
+    },
     track(a) { this.live.add(a); return a; },
     play(a) {
       this.track(a);

@@ -9,6 +9,7 @@
 
   /* a promise that is let run on its own: a scene that ends while it runs is no error */
   const loose = (p) => { if (p && p.catch) p.catch(() => {}); return p; };
+  const unlit = (...ds) => ds.forEach((d) => B.lit(d, false));
   /* a part lights up for a moment: its fill brightens, and its rim flashes if it is off */
   const glowPart = (p) => {
     const op = parseFloat(p.fill.getAttribute('fill-opacity')) || 0.55;
@@ -94,6 +95,7 @@
         G.Hand.drag(A2.x, A2.y, B2.x, B2.y);
       };
 
+      let missedCut = false;   // a cut that does not split the shape into two rectangles
       /* one cut: resolves 'h' or 'v' */
       const getCut = (want) => G.Flow.guard(new Promise((resolve) => {
         let from = null, dragging = false, moved = false, snap = null, sel = null;
@@ -113,6 +115,7 @@
           } else {
             gsap.set(laser, { attr: { x1: a.x, y1: a.y, x2: b.x, y2: b.y }, opacity: 1, stroke: COL.bad });
             gsap.to(laser, { opacity: 0, duration: 0.5, delay: 0.25, onComplete: () => gsap.set(laser, { stroke: '' }) });
+            missedCut = true;
             UI.wrong('badCut');
           }
         };
@@ -238,6 +241,7 @@
         while (s.kind === cut1.kind) {
           // the same cut again: a gentle "not quite", and the line that asks for the other one
           gsap.to(laser, { opacity: 0, duration: 0.3 });
+          missedCut = true;
           UI.wrong('tryOther');
           s = await getCut(other);
         }
@@ -246,6 +250,7 @@
       // the student has cut once already: no demonstration of the answer now; if they are
       // stuck, the idle hint (getCut) shows the move, gently first
       await doCut(await second);
+      G.Progress.record('laser|cuts', 'parts', missedCut);   // both cuts found: the parts are identified
       await UI.next();
     },
   });
@@ -340,6 +345,73 @@
       /* one way: "Tap a shape to find its area" (the pieces start to glow on "shape"); the piece
          tapped lights, its question is asked, then its row comes in; last, the total is written
          out as it is said */
+      /* Why the square's area is 6 × 6, after it is answered (the first piece of the first way):
+         the camera leans in on the square, then
+           "Each side of this square is 6 cm."       two adjacent sides light with their lengths;
+           "Area measures how much surface..."       a grid of square units is drawn inside it;
+           "There are 6 rows, with 6 square units    the rows light one by one, numbered, then the
+            in each row."                            6 units of the first row one by one;
+           "6 × 6 = 36 cm²"                          the answer and its working glow.
+         Then the marks go and the camera comes back. Geometry is never changed: the camera only
+         magnifies. Reduced motion: no camera move, the same steps. */
+      const squareUnits = async (f, p, ans, calc) => {
+        const X0 = 9, Y0 = 6, N = 6;
+        const k = 1.5, cx = f.X(X0 + N / 2), cy = f.Y(Y0 + N / 2);
+        const r6 = f.dimV('sqR6', Y0, Y0 + N, X0 + N, 24, '6 cm');
+        gsap.set(r6.g, { opacity: 0 });
+        const grid = S('g', { class: 'unit-grid' }, f.gMarks);
+        const lines = [];
+        for (let i = 1; i < N; i++) {
+          lines.push(f.line([X0 + i, Y0], [X0 + i, Y0 + N], 'grid-line', grid), f.line([X0, Y0 + i], [X0 + N, Y0 + i], 'grid-line', grid));
+        }
+        gsap.set(lines, { opacity: 0 });
+        const rows = [], nums = [];
+        for (let j = 0; j < N; j++) {
+          const yTop = Y0 + N - j;    // rows counted from the top
+          rows.push(S('path', { d: f.rect(X0, yTop - 1, N, 1), class: 'unit-row' }, grid));
+          const t = f.label('rowN' + j, X0 - 0.45, yTop - 0.5, String(j + 1), 'sm row-n', 'end');
+          grid.appendChild(t);
+          nums.push(t);
+        }
+        const cells = [];
+        for (let i = 0; i < N; i++) cells.push(S('path', { d: f.rect(X0 + i, Y0 + N - 1, 1, 1), class: 'unit-cell' }, grid));
+        gsap.set([...rows, ...nums, ...cells], { opacity: 0 });
+        G.go(R.g, { opacity: 0, duration: 0.3 });      // the other way steps aside while the camera leans in
+        const aside = [L.dims.b15.g, L.dims.l6.g];      // the rectangle's lengths too: magnified they would reach the rows
+        G.go(aside, { opacity: 0, duration: 0.3 });
+        await G.Cam.focus(cx, cy, k, 0.7);
+        await UI.say('sqSides', 'top', { at: [
+          ['side', () => B.lit(L.dims.t6, true, COL.gold)],
+          ['6', () => { gsap.set(r6.g, { opacity: 1 }); B.lit(r6, true, COL.gold); loose(B.pop(r6.label)); }],
+        ] });
+        await c.wait(G.T.SHORT);
+        await UI.say('sqCover', 'top', { at: [
+          ['surface', () => { G.Audio.sfx('draw', { dur: 0.8 }); lines.forEach((l, i) => G.goFrom(l, { opacity: 0 }, { opacity: 1, duration: 0.25, delay: i * 0.06 })); }],
+        ] });
+        await c.wait(G.T.SHORT);
+        await UI.say('sqRows', 'top', { at: [
+          ['6 rows', () => rows.forEach((r, j) => {
+            G.goFrom(r, { opacity: 0 }, { opacity: 1, duration: 0.2, delay: j * 0.18 });
+            G.goFrom(nums[j], { opacity: 0 }, { opacity: 1, duration: 0.2, delay: j * 0.18 });
+          })],
+          ['square units', () => {
+            G.go(rows.slice(1), { opacity: 0.25, duration: 0.3 });
+            cells.forEach((q, i) => G.goFrom(q, { opacity: 0 }, { opacity: 1, duration: 0.18, delay: i * 0.14 }));
+          }],
+          ['each row', () => G.go(rows, { opacity: 1, duration: 0.3 })],
+        ] });
+        await c.wait(G.T.SHORT);
+        await UI.say('sqTimes', 'top', { at: [
+          ['multiplied', () => G.go(cells, { opacity: 0, duration: 0.3 })],
+          ['36', () => { G.Audio.sfx('equal'); [ans, calc].forEach((e) => G.goFrom(e, { scale: 1 }, { scale: 1.12, duration: 0.22, yoyo: true, repeat: 1, transformOrigin: '0% 50%' })); }],
+        ] });
+        await c.wait(G.T.BEAT);
+        unlit(L.dims.t6, r6);
+        G.go([grid, r6.g], { opacity: 0, duration: 0.4 });
+        await G.Cam.reset(0.6);
+        G.go(aside, { opacity: 1, duration: 0.3 });
+        G.go(R.g, { opacity: 0.4, duration: 0.3 });
+      };
       const method = async (f, x0, totalKey, sum) => {
         const done = [];
         const parts = Object.values(f.parts);
@@ -371,7 +443,7 @@
           const y = ROW0 + n * ROWH;
           const lbl = H('div', { class: 'small-row-lbl', style: `left:${x0}px;top:${y + 12}px` }, UI.layer, `<span class="c-${p.own}">${p.name}</span>`);
           G.goFrom(lbl, { opacity: 0, x: -10 }, { opacity: 1, x: 0, duration: 0.3 });
-          const dd = UI.dropdown({ parent: UI.layer, x: x0 + 140, y, w: 160, h: 46, options: q.opts, answer: q.ans, hints: [q.hint] });
+          const dd = UI.dropdown({ parent: UI.layer, x: x0 + 140, y, w: 160, h: 46, options: q.opts, answer: q.ans, hints: [q.hint], tag: 'right' });
           gsap.from(dd.el, { opacity: 0, x: -10, duration: 0.3, clearProps: 'opacity,x' });
           await c.wait(G.T.SHORT);
           await dd.activate();
@@ -380,6 +452,7 @@
           // the answer becomes plain text: its working closes up to it
           dd.melted.then(({ right, dur }) => G.go(calc, { left: right + 12, duration: dur, ease: 'power2.inOut' }));
           await G.fromTo(calc, { opacity: 0, x: -8 }, { opacity: 1, x: 0, duration: 0.3 });
+          if (p.id === 'sq') await squareUnits(f, p, dd.el, calc);   // why 6 × 6: the square units
           holdSides(p, false);  // the working "= l × w" is written; the lengths rest again
           done.push(p);
           await B.unfocus(f);
@@ -423,6 +496,24 @@
         ['area', whole],
       ] });
       await c.wait(G.T.LOOK);
+
+      /* Explain it: "Why do both methods give the same total area?" The two ways and their
+         totals stay in view; the answer is chosen between them, then given with Done.
+         A wrong answer brings a clue on the figures (their pieces flash: different pieces,
+         the same L-shape); the right one is said back and both outlines glow. */
+      const flashPieces = () => [L, R].forEach((f) => Object.values(f.parts).forEach((p, i) => {
+        loose(B.tint(p, p.own, 0.3));
+        G.go(p.g, { opacity: 0.45, duration: 0.25, yoyo: true, repeat: 1, delay: i * 0.3 });
+      }));
+      await UI.say('whySame', 'top');
+      const why = UI.bigChoices({ x: 462, y: 172, gap: 72, cls: 'why', id: 'why', skill: 'explain',
+        options: ['Both ways use the same rectangles.', 'The two cut lines are the same length.', 'Both cover the same L-shape, with no gaps or overlaps.'],
+        answer: 'Both cover the same L-shape, with no gaps or overlaps.',
+        hints: ['whyHint1', 'whyHint2'], onWrong: flashPieces });
+      await why.result;
+      G.go(why.btns.filter((b) => !b.classList.contains('right')), { opacity: 0.2, duration: 0.4 });   // the right reason stays
+      await UI.say('whyRight', 'top', { at: [['same L-shape', () => [L, R].forEach((f) => loose(G.outlineGlow(f)))]] });
+      await c.wait(G.T.BEAT);
       await UI.next();
     },
   });

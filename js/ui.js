@@ -10,7 +10,6 @@
   const eqEl = $('#eq'), strip = $('#strip'), btnNext = $('#btnNext'), tray = $('#tray');
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const words = (t) => esc(t).split(/(\s+)/).map((w) => (w.trim() ? `<span class="w">${w}</span>` : w)).join('');
-  const TICK = '<svg class="tick" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#42DDA4" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
   const UI = (G.UI = {});
   UI.layer = $('#layer');
@@ -60,10 +59,20 @@
 
   let lineTok = 0;
   /* put the words in the pill, waiting, at the width the line needs */
+  const LINE_MAX = 640;   // px: wider than this, the pill would run under the lesson controls
   function fill(text) {
     gsap.set(pill, { width: 'auto' });
     instrLine.innerHTML = words(text);
     instrLine.classList.toggle('long', text.length > 50);
+    instrLine.classList.remove('wrap');
+    instrLine.style.width = '';
+    if (instrLine.scrollWidth > LINE_MAX) {
+      instrLine.classList.add('wrap');
+      // the pill hugs its longest row (no empty band down the right)
+      let r = 0;
+      instrLine.querySelectorAll('.w').forEach((w) => { r = Math.max(r, w.offsetLeft + w.offsetWidth); });
+      if (r) instrLine.style.width = Math.ceil(r - instrLine.offsetLeft + 1) + 'px';
+    }
     gsap.set(instrLine.querySelectorAll('.w'), UI.WAIT);
   }
   /* The pill changes to `text`: the old words go, the pill grows or shrinks to the new line and
@@ -380,6 +389,7 @@
           UI.right();
           G.Idle.disarm();
           onDone(value, btn);
+          if (G.Progress) G.Progress.answer(o, attempts);   // portal energy: counted once
         } else {
           attempts++;
           btn.classList.add('wrong');
@@ -394,49 +404,98 @@
     };
   }
 
-  /* ---------- Dropdown: tap the box, the choices drop down under it, tap one ----------
+  /* ---------- Dropdown: tap the box, choose, then Done ----------
      o: { parent, x, y, w, h, center (x, y is the box's centre), options, answer, hints, onWrong,
-          aria, hidden (stays invisible until show()) }
-     The menu unfolds downward from under the box, as wide as the box or its widest choice.
-     Only if the stage has no room below does it open upward. A wrong choice shakes, goes red
-     and is struck out, and the menu stays open for another try; the right one turns green,
-     the menu folds away and the value drops into the box. Tapping elsewhere closes it. */
+          aria, hidden (stays invisible until show()), up (open upward if there is room) }
+     The menu unfolds under the box (above it only if the stage has no room below, or o.up).
+     Choosing a value only selects it: it shows in the box, and it can be changed. The answer is
+     given with Done (at the foot of the menu), so it is always a deliberate act, and Done is
+     off while an answer is being checked (no double submission).
+       wrong: the choice shakes, goes red and is struck out, a hint is given, the box empties and
+              the menu stays open for another try;
+       right: the choice glows green, "Correct!" rises over the box, the menu folds away and the
+              value settles in the box (no tick: the words and the glow say it). */
   UI.dropdown = (o) => {
     const w = o.w || 190, h = o.h || 50;
     const x = o.center ? o.x - w / 2 : o.x, y = o.center ? o.y - h / 2 : o.y;
     const parent = o.parent || UI.layer;
     const box = H('button', { class: 'ans inactive', 'aria-label': o.aria || 'Choose an answer', 'aria-haspopup': 'listbox', 'aria-expanded': 'false',
-      style: `left:${x}px;top:${y}px;width:${w}px;height:${h}px` }, parent, `<span class="v q">?</span><span class="caret"></span>${TICK}`);
+      style: `left:${x}px;top:${y}px;width:${w}px;height:${h}px` }, parent, '<span class="v q">?</span><span class="caret"></span>');
     const val = box.querySelector('.v');
-    const menu = H('div', { class: 'menu dd hidden', role: 'listbox', style: `left:${x}px;top:${y + h + 8}px;min-width:${w}px` }, parent);
-    let resolve, isOpen = false;
+    const menu = H('div', { class: 'menu dd hidden', style: `left:${x}px;top:${y + h + 8}px;min-width:${w}px` }, parent);
+    const list = H('div', { class: 'opts', role: 'listbox', 'aria-label': 'Choices' }, menu);
+    const doneBtn = H('button', { class: 'dd-done', disabled: '', 'aria-label': 'Done: check my answer' }, menu, 'Done');
+    let resolve, isOpen = false, chosen = null, checking = false;
     const result = new Promise((r) => (resolve = r));
     const api = { el: box, menu, result: G.Flow.guard(result) };
     if (o.hidden) gsap.set(box, { opacity: 0 });
     const opts = o.options.map((v) => {
-      const b = H('button', { class: 'opt', role: 'option', 'aria-label': v }, menu, `<span>${esc(v)}</span>${TICK}`);
-      b.addEventListener('click', () => logic.choose(b, v));
+      const b = H('button', { class: 'opt', role: 'option', 'aria-selected': 'false', 'aria-label': v }, list, `<span>${esc(v)}</span>`);
+      b.addEventListener('click', (e) => { select(b, v); if (e.detail === 0 && chosen && chosen.b === b) doneBtn.focus({ preventScroll: true }); });
       return b;
     });
+    /* a choice is only selected: it shows in the box until Done (or another choice) */
+    function select(b, v) {
+      if (logic.done || checking || b.disabled || b.classList.contains('struck')) return;
+      chosen = { b, v };
+      opts.forEach((x) => { x.classList.toggle('sel', x === b); x.setAttribute('aria-selected', x === b ? 'true' : 'false'); });
+      val.textContent = v;
+      val.classList.remove('q');
+      box.classList.add('pend');
+      doneBtn.disabled = false;
+      A.sfx('pick');
+      gsap.fromTo(val, { opacity: 0.4 }, { opacity: 1, duration: 0.15 });
+      gsap.fromTo(doneBtn, { scale: 0.96 }, { scale: 1, duration: 0.2, ease: 'power2.out' });
+      G.Idle.arm(() => G.go(doneBtn, { scale: 1.06, duration: 0.25, yoyo: true, repeat: 1 }), 5000);
+    }
+    const clearChoice = () => {
+      chosen = null;
+      opts.forEach((x) => { x.classList.remove('sel'); x.setAttribute('aria-selected', 'false'); });
+      val.textContent = '?';
+      val.classList.add('q');
+      box.classList.remove('pend');
+      doneBtn.disabled = true;
+    };
+    doneBtn.addEventListener('click', (e) => {
+      if (!chosen || checking || logic.done) return;
+      const kb = e.detail === 0;   // given with the keyboard: focus goes back to the choices after a wrong one
+      checking = true;
+      doneBtn.disabled = true;
+      const { b, v } = chosen;
+      logic.choose(b, v);
+      if (!logic.done) setTimeout(() => {
+        clearChoice(); checking = false;
+        if (kb && isOpen) { const f = live()[0]; if (f) f.focus({ preventScroll: true }); }
+      }, 520);
+    });
     const logic = choiceLogic(o, (value) => {
-      // the green tick shows on the choice, then the menu folds away and the value drops in
+      if (o.tag === 'right') UI.correctTag(parent, x + w + 12, y + h / 2, 'right');
+      else UI.correctTag(parent, x + w / 2, y);
+      // the choice glows green a moment, then the menu folds away and the value settles in
       setTimeout(() => {
         close();
         val.textContent = value;
         val.classList.remove('q');
-        box.classList.remove('active');
+        box.classList.remove('active', 'pend');
         box.classList.add('done');
-        gsap.fromTo(val, { y: -12, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: 'back.out(2)' });
-        gsap.fromTo(box, { scale: 1.08 }, { scale: 1, duration: 0.45, ease: 'back.out(2)' });
+        gsap.fromTo(box, { scale: 1.06 }, { scale: 1, duration: 0.45, ease: 'back.out(2)' });
         resolve(value);
-        // the tick is seen for a moment, then the box gives way to the plain answer
+        // the glow is seen for a moment, then the box gives way to the plain answer
         if (o.melt !== false) G.wait(o.melt || 1100).then(() => api.melt()).catch(() => {});
       }, 450);
     });
     const live = () => opts.filter((b) => !b.disabled && !b.classList.contains('struck'));
     const pointAtBox = () => { const r = G.rectOf(box); G.Hand.tap(r.x + r.w / 2, r.y + r.h / 2); };
     const outside = (e) => { if (!menu.contains(e.target) && !box.contains(e.target)) close(); };
-    const onKey = (e) => { if (e.key === 'Escape') { close(); box.focus(); } };
+    const onKey = (e) => {
+      if (e.key === 'Escape') { close(); box.focus(); return; }
+      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && menu.contains(document.activeElement)) {
+        const l = live(); if (!l.length) return;
+        e.preventDefault();
+        const i = l.indexOf(document.activeElement), n = e.key === 'ArrowDown' ? 1 : -1;
+        l[i < 0 ? 0 : (i + n + l.length) % l.length].focus({ preventScroll: true });
+      }
+    };
     function open(byKey) {
       if (logic.done || isOpen) return;
       isOpen = true;
@@ -454,12 +513,12 @@
       box.setAttribute('aria-expanded', 'true');
       gsap.killTweensOf(menu);
       gsap.fromTo(menu, { opacity: 0, scaleY: 0.55, y: up ? 10 : -10 },
-        { opacity: 1, scaleY: 1, y: 0, duration: 0.32, ease: 'power3.out', transformOrigin: up ? '50% 100%' : '50% 0%' });
-      gsap.fromTo(opts, { opacity: 0, y: up ? 8 : -8 }, { opacity: (i, b) => (b.classList.contains('struck') ? 0.45 : 1), y: 0, duration: 0.26, stagger: 0.07, delay: 0.1, ease: 'power2.out' });
+        { opacity: 1, scaleY: 1, y: 0, duration: 0.3, ease: 'power3.out', transformOrigin: up ? '50% 100%' : '50% 0%' });
+      gsap.fromTo([...opts, doneBtn], { opacity: 0, y: up ? 8 : -8 }, { opacity: (i, b) => (b.classList.contains('struck') ? 0.45 : 1), y: 0, duration: 0.24, stagger: 0.06, delay: 0.08, ease: 'power2.out' });
       document.addEventListener('pointerdown', outside, true);
       document.addEventListener('keydown', onKey, true);
-      if (byKey && live()[0]) live()[0].focus({ preventScroll: true });
-      G.Idle.arm(() => nudgeChoices(opts), 6000);
+      if (byKey) { const f = (chosen && chosen.b) || live()[0]; if (f) f.focus({ preventScroll: true }); }
+      if (!chosen) G.Idle.arm(() => nudgeChoices(opts), 6000);
     }
     function close() {
       if (!isOpen) return;
@@ -469,7 +528,7 @@
       box.classList.remove('open');
       box.setAttribute('aria-expanded', 'false');
       gsap.killTweensOf(menu);
-      gsap.to(menu, { opacity: 0, scaleY: 0.7, duration: 0.22, ease: 'power2.in', onComplete: () => { if (!isOpen) menu.classList.add('hidden'); } });
+      gsap.to(menu, { opacity: 0, scaleY: 0.7, duration: 0.2, ease: 'power2.in', onComplete: () => { if (!isOpen) menu.classList.add('hidden'); } });
       if (!logic.done) G.Idle.arm(pointAtBox, 6000);
     }
     G.Flow.onEnd(() => { document.removeEventListener('pointerdown', outside, true); document.removeEventListener('keydown', onKey, true); });
@@ -484,7 +543,8 @@
       box.classList.add('active');
       G.Idle.arm(pointAtBox);
       if (G.auto) {
-        const pick = (v) => { open(); setTimeout(() => opts.find((b) => v(b.textContent)).click(), 150); };
+        // test: open, choose, Done (after one wrong try with ?wrong)
+        const pick = (v) => { open(); setTimeout(() => { const b = opts.find((x) => v(x.textContent) && !x.disabled); if (b) b.click(); setTimeout(() => doneBtn.click(), 120); }, 150); };
         if (G.autoWrong) { setTimeout(() => pick((t) => t !== o.answer), 200); setTimeout(() => pick((t) => t === o.answer), G.autoWrong); }
         else setTimeout(() => pick((t) => t === o.answer), 200);
       }
@@ -523,21 +583,70 @@
   UI.lengthBox = (o) => UI.dropdown({ ...o, parent: UI.anchors, center: true, melt: false, w: o.w || 124, h: 48,
     aria: o.aria || 'Missing length, choose an answer' });
 
-  /* ---------- Big stacked options ---------- */
+  /* A right answer, said in words: "Correct!" rises from just over the answer and fades
+     (in place of a tick). parent: the answer's layer; (cx, top): the answer's top centre there. */
+  /* side 'top' (default): centred above (cx, top). side 'right': (cx, top) is the left edge and the
+     vertical middle, for a box with a label right above it (panel rows), which the tag must not cover */
+  UI.correctTag = (parent, cx, top, side = 'top') => {
+    const right = side === 'right';
+    const t = H('div', { class: 'ok-tag', role: 'status', style: `left:${cx}px;top:${right ? top : top - 8}px` }, parent, 'Correct!');
+    gsap.set(t, right ? { yPercent: -50 } : { xPercent: -50, yPercent: -100 });
+    const tl = gsap.timeline({ onComplete: () => t.remove() });
+    if (G.reduced) tl.fromTo(t, { opacity: 0 }, { opacity: 1, duration: 0.2 }).to(t, { opacity: 0, duration: 0.3 }, '+=0.9');
+    else tl.fromTo(t, { opacity: 0, y: 8, scale: 0.9 }, { opacity: 1, y: 0, scale: 1, duration: 0.3, ease: 'back.out(2)' })
+      .to(t, { opacity: 0, y: -10, duration: 0.35, ease: 'power1.in' }, '+=0.8');
+    G.Flow.onEnd(() => { tl.kill(); t.remove(); });
+  };
+
+  /* ---------- Big stacked options: choose one, then Done ----------
+     The same deliberate answer as the dropdown: a tap selects (and can be changed), Done gives
+     the answer; a wrong one is struck out with a hint, a right one glows with "Correct!". */
   UI.bigChoices = (o) => {
-    let resolve;
+    let resolve, chosen = null, checking = false;
     const result = new Promise((r) => (resolve = r));
     const btns = [];
-    const logic = choiceLogic(o, (v, b) => { btns.forEach((x) => x.classList.remove('ask')); setTimeout(() => resolve(v), 300); });
+    const parent = o.parent || UI.layer;
+    const gap = o.gap || 84;
+    const done = H('button', { class: 'big-done' + (o.cls ? ' ' + o.cls : ''), disabled: '', 'aria-label': 'Done: check my answer', style: `left:${o.x}px;top:${o.y + o.options.length * gap + 4}px` }, parent, 'Done');
+    const logic = choiceLogic(o, (v, b) => {
+      btns.forEach((x) => x.classList.remove('ask'));
+      const r = G.rectOf(b);
+      UI.correctTag(UI.layer, r.x + r.w / 2, r.y);
+      G.go(done, { opacity: 0, duration: 0.25 });
+      setTimeout(() => resolve(v), 300);
+    });
     o.options.forEach((v, i) => {
-      const b = H('button', { class: 'bigopt ask', 'aria-label': v, style: `left:${o.x}px;top:${o.y + i * 84}px` }, o.parent || UI.layer, esc(v));
-      b.addEventListener('click', () => { A.init(); logic.choose(b, v); });
+      const b = H('button', { class: 'bigopt ask' + (o.cls ? ' ' + o.cls : ''), 'aria-pressed': 'false', 'aria-label': v, style: `left:${o.x}px;top:${o.y + i * gap}px` }, parent, esc(v));
+      b.addEventListener('click', (e) => {
+        A.init();
+        if (logic.done || checking || b.disabled || b.classList.contains('struck')) return;
+        chosen = { b, v };
+        if (e.detail === 0) setTimeout(() => done.focus({ preventScroll: true }), 0);
+        btns.forEach((x) => { x.classList.toggle('sel', x === b); x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+        done.disabled = false;
+        A.sfx('pick');
+      });
       btns.push(b);
     });
-    gsap.fromTo(btns, { opacity: 0, x: 24 }, { opacity: 1, x: 0, duration: 0.4, stagger: 0.08, ease: 'power3.out' });
+    done.addEventListener('click', (e) => {
+      if (!chosen || checking || logic.done) return;
+      const kb = e.detail === 0;
+      checking = true;
+      done.disabled = true;
+      logic.choose(chosen.b, chosen.v);
+      if (!logic.done) setTimeout(() => {
+        btns.forEach((x) => { x.classList.remove('sel'); x.setAttribute('aria-pressed', 'false'); }); chosen = null; checking = false;
+        if (kb) { const f = btns.find((x) => !x.disabled && !x.classList.contains('struck')); if (f) f.focus({ preventScroll: true }); }
+      }, 520);
+    });
+    gsap.fromTo([...btns, done], { opacity: 0, x: 24 }, { opacity: 1, x: 0, duration: 0.4, stagger: 0.08, ease: 'power3.out' });
     G.Idle.arm(() => nudgeChoices(btns));
-    if (G.auto) setTimeout(() => btns.find((b) => b.textContent === o.answer).click(), 300);
-    return { btns, result: G.Flow.guard(result) };
+    if (G.auto) {
+      const pick = (want) => { const b = btns.find((x) => want(x.textContent) && !x.disabled); if (b) b.click(); setTimeout(() => done.click(), 120); };
+      if (G.autoWrong) { setTimeout(() => pick((t) => t !== o.answer), 300); setTimeout(() => pick((t) => t === o.answer), G.autoWrong); }
+      else setTimeout(() => pick((t) => t === o.answer), 300);
+    }
+    return { btns, done, result: G.Flow.guard(result) };
   };
 
   /* ---------- Drag & drop matching (drag, or tap card then tap zone) ----------
@@ -545,6 +654,7 @@
   UI.dragMatch = (o) => {
     const parent = UI.layer;
     const cw = o.cardW || 200, ch = 58;
+    const api = { misses: 0 };   // wrong drops (a match found after one counts as helped)
     let selected = null, left = o.cards.length, resolve;
     const done = new Promise((r) => (resolve = r));
     const cards = o.cards.map((c, i) => {
@@ -604,6 +714,7 @@
         left--;
         if (!left) { G.Idle.disarm(); setTimeout(resolve, 450); }
       } else {
+        api.misses++;
         A.sfx('wrong');
         react('confused');
         z.el.classList.add('bad');
@@ -663,7 +774,7 @@
         }
       })();
     }
-    return { cards, zones, done: G.Flow.guard(done) };
+    return Object.assign(api, { cards, zones, done: G.Flow.guard(done) });
   };
 
   /* fly a copy of an element's text to a stage point */

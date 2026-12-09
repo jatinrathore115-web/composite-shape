@@ -6,7 +6,11 @@
   const board = G.$('#board'), cam = G.$('#cam');
   G.errors = [];
   addEventListener('error', (e) => G.errors.push(String(e.message || e)));
-  addEventListener('unhandledrejection', (e) => { if (e.reason !== G.CANCEL) G.errors.push('rejection: ' + (e.reason && e.reason.message || e.reason)); });
+  // a stale await from a screen that was left ends with G.CANCEL: expected, so not logged as an error
+  addEventListener('unhandledrejection', (e) => {
+    if (e.reason === G.CANCEL) { e.preventDefault(); return; }
+    G.errors.push('rejection: ' + (e.reason && e.reason.message || e.reason));
+  });
 
   G.initDefs(board);
 
@@ -214,6 +218,7 @@
      jumped: reached with Back / Next rather than by playing on (c.jumped) */
   async function runScene(sc, i, first, jumped) {
     G.current = sc.id;
+    if (G.Progress) G.Progress.view(sc.id);
     UI.progress(i / (SCENES.length - 1));
     navSync(i);
     const g = S('g', { class: 'scene', 'data-scene': sc.id }, cam);
@@ -279,7 +284,7 @@
   }
   async function navTo(step) {
     const i = SCENES.findIndex((s) => s.id === G.current) + step;
-    if (navBusy || !G.current || start.style.display !== 'none' || i < 0 || i >= SCENES.length) return;
+    if (navBusy || (G.Pause && G.Pause.on) || !G.current || start.style.display !== 'none' || i < 0 || i >= SCENES.length) return;
     navBusy = true;
     navSync(i);
     runId++;                          // the screen that is running stops here
@@ -294,6 +299,7 @@
     G.jump(i);
     gsap.set(cam, { opacity: 1 });
   }
+  G.navTo = navTo;   // step 0: this screen again from its beginning (Replay, js/controls.js)
   navBack.addEventListener('click', () => navTo(-1));
   navNext.addEventListener('click', () => navTo(1));
   addEventListener('keydown', (e) => {
@@ -309,6 +315,7 @@
   async function play() {
     if (starting) return;
     starting = true;
+    const run0 = runId;
     if (introTl) { introTl.progress(1).kill(); introTl = null; }   // e.g. ?go before the entrance ends
     G.holdIdle(2600);   // no sound building in the background while the transition plays
     G.Audio.init();
@@ -348,7 +355,7 @@
     start.style.display = 'none';
     const q = G.qs.get('scene');
     const i = q ? Math.max(0, SCENES.findIndex((s) => s.id === q)) : 0;
-    runFrom(i);
+    if (runId === run0) runFrom(i);   // not if a screen was started meanwhile (a jump): one runner only
   }
   function backToStart() {
     teardown();

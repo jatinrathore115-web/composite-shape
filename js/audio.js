@@ -80,12 +80,13 @@
       lim.threshold.value = -8; lim.knee.value = 6; lim.ratio.value = 10; lim.attack.value = 0.003; lim.release.value = 0.2;
       lim.connect(ctx.destination);
       this.master = gain(this.muted ? 0 : LEVEL.master, lim);
-      this.sfxBus = gain(LEVEL.sfx, this.master);
+      this.sfxBus = gain(this.sfxOff ? 0 : LEVEL.sfx, this.master);
       const room = ctx.createConvolver();
       room.buffer = this.buffer(S.impulse(0.6, 5, 0.006, 2.4));
       room.connect(this.sfxBus);
       this.roomSend = gain(0.16, room);
-      this.musicVol = gain(0, this.master);
+      this.musicSw = gain(this.musicOff ? 0 : 1, this.master);   // the Music switch (settings)
+      this.musicVol = gain(0, this.musicSw);
       this.duckGain = gain(1, this.musicVol);
       this.musicIn = gain(1, this.duckGain);
       const hall = ctx.createConvolver();
@@ -172,6 +173,17 @@
         p.setTargetAtTime(m ? 0 : LEVEL.master, t, 0.03);
       }
       this.wake();
+    },
+    /* The three switches in the lesson's settings, each on its own: the voice (lines are then
+       held for their length, captions still shown), the effects, the music. */
+    setVoice(on) { this.voiceOff = !on; if (!on) G.VO.stop(true); },
+    setSfx(on) {
+      this.sfxOff = !on;
+      if (this.ready) { const p = this.sfxBus.gain, t = this.ctx.currentTime; p.cancelScheduledValues(t); p.setTargetAtTime(on ? LEVEL.sfx : 0, t, 0.03); }
+    },
+    setMusic(on) {
+      this.musicOff = !on;
+      if (this.ready) { const p = this.musicSw.gain, t = this.ctx.currentTime; p.cancelScheduledValues(t); p.setTargetAtTime(on ? 1 : 0, t, 0.25); }
     },
     /* lower the music under the voice */
     duck(on) {
@@ -298,15 +310,36 @@
       return null;
     },
     preload(keys) {
-      (keys || Object.keys(LINES)).forEach((k) => { if (!cache[k] && !queue.includes(k)) queue.push(k); });
+      // only lines that have a clip: every clip has a cue table (tools/make_vo.py, then make_cues.py)
+      (keys || Object.keys(LINES)).forEach((k) => { if (CUES[k] && !cache[k] && !queue.includes(k)) queue.push(k); });
       pump();
     },
     stop(resolveIt = true) {
       if (this.cur) { try { this.cur.pause(); } catch (e) { /* */ } this.cur.onended = this.cur.onerror = null; this.cur = null; }
       if (window.speechSynthesis) speechSynthesis.cancel();
-      clearTimeout(this.holdT);
+      if (this.holdT) { this.holdT.kill(); this.holdT = null; }
+      this.wasPlaying = false;
       duckOff();
       if (resolveIt && this.curResolve) { const r = this.curResolve; this.curResolve = null; r(STOPPED); }
+    },
+    /* Pause / resume the line being said (G.Pause): the clip or the speech voice stops where it
+       is, and its cues wait with it (they follow the clip's own clock); a held line (no voice)
+       is on GSAP's clock, which the pause stops. The safety timer is stopped meanwhile. */
+    pause() {
+      if (this.paused) return;
+      this.paused = true;
+      clearTimeout(this.safety);
+      if (this.cur && !this.cur.paused) { this.wasPlaying = true; try { this.cur.pause(); } catch (e) { /* */ } }
+      if (window.speechSynthesis && speechSynthesis.speaking) speechSynthesis.pause();
+    },
+    resume() {
+      if (!this.paused) return;
+      this.paused = false;
+      if (this.cur && this.wasPlaying) { const p = this.cur.play(); if (p && p.catch) p.catch(() => {}); }
+      this.wasPlaying = false;
+      if (window.speechSynthesis && speechSynthesis.paused) speechSynthesis.resume();
+      const r = this.curResolve;
+      if (r) this.safety = setTimeout(r, 20000);
     },
     /* Plays a line; resolves when it has finished (or almost at once in fast mode): true if it
        was said to the end, false if it was stopped part-way (a newer line, a reply to the child).
@@ -341,15 +374,20 @@
         const watch = () => { if (done) return; if (clock) fire(clock()); raf = requestAnimationFrame(watch); };
         this.curResolve = finish;
         if (G.fast) { setTimeout(finish, 60); return; }
-        // no sound: hold for as long as the line lasts, so the lesson keeps its pace
+        // no voice: hold for as long as the line lasts, so the lesson keeps its pace and the
+        // caption can be read. On GSAP's clock, so a paused lesson holds too (VO.pause)
         const hold = () => {
-          const ms = (table ? table.d * 1000 + 250 : estimate(spoken)) / G.timeScale;
-          const t0 = performance.now();
-          clock = () => ((performance.now() - t0) * G.timeScale) / 1000;
-          this.holdT = setTimeout(finish, ms);
+          // a running tween, not a delayedCall: its time() moves through the line, so the words
+          // light and the cues fire as they would be said (a delayedCall's time() stays 0 until it
+          // fires). Real seconds, like a voice: the global time scale (2× under reduced motion) is
+          // undone, so the reading time is not cut short
+          const ts = gsap.globalTimeline.timeScale() || 1;
+          const d = gsap.to({}, { duration: (table ? table.d + 0.25 : estimate(spoken) / 1000) * ts, ease: 'none', onComplete: finish });
+          clock = () => d.time() / ts;
+          this.holdT = d;
           watch();
         };
-        if (A.muted) { hold(); return; }
+        if (A.muted || A.voiceOff) { hold(); return; }
         duckOn();
         const speak = () => {
           if (done) return;
@@ -370,6 +408,8 @@
           watch();
           this.safety = setTimeout(finish, estimate(spoken) * 2 + 2500);
         };
+        // a line with no clip yet goes straight to the speech voice (no request, no wait)
+        if (!table) { speak(); return; }
         let a = cache[key];
         if (!a) { a = new Audio(`assets/vo/${key}.m4a`); cache[key] = a; }
         try { a.currentTime = 0; } catch (e) { /* not loaded yet */ }
@@ -379,8 +419,9 @@
         // few seconds the speech voice says the line instead
         let started = false;
         a.onplaying = () => { started = true; };
-        setTimeout(() => { if (!done && !started && this.cur === a) { try { a.pause(); } catch (e) { /* */ } this.cur = null; speak(); } }, STALL_MS);
-        a.onerror = () => { if (this.cur === a) { this.cur = null; speak(); } };
+        setTimeout(() => { if (!done && !started && this.cur === a && !this.paused) { try { a.pause(); } catch (e) { /* */ } this.cur = null; speak(); } }, STALL_MS);
+        // a clip that fails part-way is stopped first, so it can never play over the speech voice
+        a.onerror = () => { if (this.cur === a) { try { a.pause(); } catch (e) { /* */ } this.cur = null; speak(); } };
         // the clip's own clock, stretched onto the timings if it is a different recording
         clock = () => {
           if (this.cur !== a) return 0;

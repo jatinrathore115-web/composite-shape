@@ -144,6 +144,7 @@
       await UI.say('dragNames', 'top', { at: [['name', makeNames]] });
       makeNames();
       await m1.done;
+      G.Progress.record('warmup|names', 'parts', m1.misses > 0);
       G.Audio.sfx('success');
       await UI.say('great', 'none');
 
@@ -165,6 +166,7 @@
       await UI.say('dragFormulas', 'top', { at: [['formula', makeFormulas], ['shape', openZones]] });
       makeFormulas();
       await m2.done;
+      G.Progress.record('warmup|formulas', 'parts', m2.misses > 0);
       G.Audio.sfx('success');
       await UI.say('excellent', 'none');
       await c.wait(G.T.BEAT);

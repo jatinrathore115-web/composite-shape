@@ -579,3 +579,101 @@ button:focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; }
 .compact .dim-label { font-size: 24px; }
 /* the ends of each part of a side measured in parts (js/scenes/lengths.js, challenge 3) */
 .seg-cap { stroke: #E8F1FF; stroke-width: 3; stroke-linecap: round; }
+
+/* ---------------- Choose, then Done (UI.dropdown, UI.bigChoices) ----------------
+   A choice is only selected (it can be changed); Done gives the answer. A right answer glows and
+   "Correct!" rises over it: no tick icons. */
+.menu.dd .opts { display: flex; flex-direction: column; gap: 4px; }
+.opt.sel { background: rgba(70,220,255,.2); box-shadow: inset 0 0 0 2px var(--cyanB); }
+.opt.right { color: #08241B; background: var(--ok); box-shadow: 0 0 16px rgba(66,221,164,.55); }
+.dd-done, .big-done { border: 0; border-radius: 10px; cursor: pointer; font: 800 20px var(--fTitle); letter-spacing: .03em; color: #2A1A00;
+  background: linear-gradient(180deg, #FFD37A, #F5A623); box-shadow: inset 0 -3px 0 rgba(120,60,0,.35), 0 4px 12px rgba(0,0,0,.3);
+  transition: transform .12s, filter .15s, opacity .15s; }
+.dd-done { height: 44px; margin-top: 4px; }
+.dd-done:hover:not(:disabled), .big-done:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
+.dd-done:active:not(:disabled), .big-done:active:not(:disabled) { transform: translateY(1px) scale(.98); }
+.dd-done:disabled, .big-done:disabled { cursor: default; color: rgba(169,196,228,.7); background: rgba(70,90,130,.35); box-shadow: none; }
+.big-done { position: absolute; width: 360px; height: 58px; font-size: 24px; }
+.bigopt.sel { border-color: var(--cyanB); box-shadow: 0 0 0 2px var(--cyanB), 0 8px 22px rgba(0,0,0,.35); background: linear-gradient(180deg, #1A4378, #12305C); }
+.bigopt.right { box-shadow: 0 0 20px rgba(66,221,164,.5); }
+/* a value chosen but not yet given (Done) */
+.ans.pend { border-color: var(--cyanB); }
+.ans.pend .v { color: var(--text); }
+/* given and right: a green glow round the box, before it melts into plain text */
+.ans.done { box-shadow: 0 0 0 3px rgba(66,221,164,.35), 0 0 18px rgba(66,221,164,.45); }
+.ok-tag { position: absolute; z-index: 40; pointer-events: none; padding: 4px 12px; border-radius: 999px; white-space: nowrap;
+  font: 800 18px var(--fTitle); letter-spacing: .03em; color: #062A1E; background: var(--ok); box-shadow: 0 0 14px rgba(66,221,164,.6); }
+:focus-visible { outline: 3px solid #FFD37A; outline-offset: 3px; }
+
+/* ---------------- Lesson controls (js/controls.js): Replay, Pause, Settings ----------------
+   Top right, on the same line as Back / Next, in the same material. */
+#ctrls { position: absolute; right: 32px; top: 32px; display: flex; gap: 8px; }
+.ctl { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; cursor: pointer;
+  border: 1.5px solid rgba(70,220,255,.35); background: rgba(16,39,75,.7); transition: transform .12s, border-color .15s, background .15s; }
+.ctl svg { width: 22px; height: 22px; fill: var(--text); }
+.ctl:hover { border-color: var(--cyanB); background: rgba(16,39,75,1); }
+.ctl:active { transform: scale(.92); }
+.ctl.on { border-color: var(--gold); background: rgba(80,58,12,.6); }
+.compact #ctrls { top: 26px; transform: scale(1.25); transform-origin: 100% 0; }
+
+/* Portal energy: one segment per skill, under Back / Next */
+#energy { position: absolute; left: 32px; top: 86px; display: flex; align-items: center; gap: 10px; }
+.en-lbl { font: 700 13px var(--fTitle); letter-spacing: .08em; text-transform: uppercase; color: rgba(169,196,228,.8); }
+.en-segs { display: flex; gap: 5px; }
+.en-seg { position: relative; width: 26px; height: 10px; border-radius: 5px; overflow: hidden; background: rgba(70,220,255,.14);
+  box-shadow: inset 0 0 0 1px rgba(70,220,255,.35); }
+.en-seg i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: inherit; background: linear-gradient(90deg, #46DCFF, #9AF3FF);
+  transition: width .5s cubic-bezier(.3,.7,.3,1); }
+.en-seg.full i { background: linear-gradient(90deg, #FFD37A, #46DCFF); }
+.en-spark { position: absolute; width: 6px; height: 6px; margin: -3px 0 0 -3px; background: #9AF3FF; pointer-events: none; z-index: 50; }
+.compact #energy { top: 92px; }
+
+/* Paused: the stage dims under a card; nothing else can be touched until Resume */
+#pauseVeil { position: absolute; inset: 0; z-index: 90; display: grid; place-items: center; background: rgba(8,5,28,.62); backdrop-filter: blur(2px); }
+#pauseVeil.hidden { display: none; }
+.pv-card { width: 420px; padding: 30px 34px 28px; border-radius: 22px; text-align: center; color: var(--text);
+  background: linear-gradient(180deg, #16376A, #0E2550); border: 3px solid var(--cyanB); box-shadow: 0 0 26px rgba(70,220,255,.35), 0 20px 40px rgba(0,0,0,.5); }
+.pv-h { font: 800 40px var(--fTitle); }
+.pv-p { margin: 8px 0 22px; font: 500 19px/1.4 var(--fMath); color: var(--text2); }
+.pv-go, .pv-replay { display: block; width: 100%; border-radius: 14px; cursor: pointer; font: 800 22px var(--fTitle); }
+.pv-go { height: 58px; border: 0; color: #2A1A00; background: linear-gradient(180deg, #FFD37A, #F5A623); box-shadow: inset 0 -3px 0 rgba(120,60,0,.35); }
+.pv-replay { height: 50px; margin-top: 12px; font-size: 19px; color: var(--text); background: rgba(16,39,75,.8); border: 1.5px solid rgba(70,220,255,.45); }
+
+/* Settings */
+#setPop { position: absolute; right: 32px; top: 86px; width: 340px; padding: 10px; border-radius: 16px; z-index: 60;
+  background: #0E2246; border: 1.5px solid rgba(70,220,255,.45); box-shadow: 0 14px 34px rgba(0,0,0,.5); }
+#setPop.hidden { display: none; }
+.set-row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 10px; cursor: pointer; }
+.set-row:hover { background: rgba(70,220,255,.08); }
+.set-t { display: flex; flex-direction: column; }
+.set-t b { font: 700 18px var(--fTitle); color: var(--text); }
+.set-t small { font: 500 13px var(--fMath); color: var(--text2); }
+.set-row input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.set-sw { flex: none; position: relative; width: 50px; height: 28px; border-radius: 14px; background: rgba(70,90,130,.6); transition: background .15s; }
+.set-sw::after { content: ''; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.set-row input:checked + .set-sw { background: var(--ok); }
+.set-row input:checked + .set-sw::after { transform: translateX(22px); }
+.set-row input:focus-visible + .set-sw { outline: 3px solid #FFD37A; outline-offset: 2px; }
+
+/* Motion off (Settings): the same rules as the system's reduced-motion setting */
+body.rm .part.tap-target .part-stroke { animation: none; opacity: .85; }
+body.rm #btnPlay .pulse, body.rm .ans.active, body.rm .btn-next.show .orb, body.rm .tap-hint, body.rm .cut-point.pulse .halo,
+body.rm .bigopt.ask, body.rm .nav-btn.hint, body.rm .card.acc::before { animation: none !important; }
+
+/* ---------- Why 6 × 6 = 36: the square-unit grid (twoWays) ---------- */
+.unit-grid { pointer-events: none; }
+.grid-line { stroke: rgba(234,244,255,.62); stroke-width: 1.4; stroke-dasharray: none; fill: none; }
+.unit-row { fill: rgba(97,230,174,.20); stroke: rgba(97,230,174,.55); stroke-width: 1; }
+.unit-cell { fill: rgba(255,224,90,.55); stroke: #FFE05A; stroke-width: 1.6; }
+.fig-label.row-n { font: 700 13px var(--fTitle); fill: #CFE2F7; }
+
+/* ---------- Reasoning question: a narrow column between the two ways ---------- */
+.bigopt.why { width: 290px; height: 62px; padding: 0 14px; text-align: left; white-space: normal;
+  font: 700 16px/1.22 var(--fTitle); }
+.big-done.why { width: 290px; height: 46px; font-size: 20px; }
+
+/* area2: the circle's missing half, faint and dashed (the semicircle is half of this circle) */
+.ghost-half { fill: rgba(255,173,66,.08); stroke: #FFAD42; stroke-width: 2.5; stroke-linecap: round; pointer-events: none; }
+
+/* a heading line too long for one row: two balanced rows, so the pill never reaches the controls */
+#instr .line.wrap { white-space: normal; max-width: 640px; text-wrap: balance; font-size: 24px; line-height: 29px; }

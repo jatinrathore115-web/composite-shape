@@ -158,6 +158,7 @@
     if (!running) return;
     raf = requestAnimationFrame(tick);
     if (!step) return;
+    if (G.Pause && G.Pause.on) { lastT = t; return; }   // the lesson is paused: Swifty holds still too
     if (!lastT) lastT = t;
     let dt = t - lastT;
     lastT = t;

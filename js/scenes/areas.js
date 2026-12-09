@@ -44,7 +44,7 @@
       const r = H('div', { class: 'prow', style: `top:${top + i * 118}px` }, p);
       i++;
       const lbl = H('div', { class: 'lbl' }, r, labelHTML);
-      const d = UI.dropdown({ parent: r, x: 0, y: 40, w: 190, ...dd });
+      const d = UI.dropdown({ parent: r, x: 0, y: 40, w: 190, tag: 'right', ...dd });
       const calc = H('div', { class: 'calc' }, r);
       // the answer becomes plain text: its working closes up to it ("64 cm² = 8 × 8")
       d.melted.then(({ right, dur }) => G.go(calc, { left: right + 14, duration: dur, ease: 'power2.inOut' }));
@@ -129,7 +129,7 @@
 
       /* the whole shape: both parts light again on "whole shape" */
       const r3 = await ask(c, p, 'qWhole', [['whole shape', () => { loose(B.unfocus(f)); only(dims); loose(G.outlineGlow(f)); }]],
-        'The area of the <em class="c-cyan">whole shape</em> is', { options: ['124 cm²', '144 cm²', '60 cm²'], answer: '124 cm²', hints: ['hAdd'] });
+        'The area of the <em class="c-cyan">whole shape</em> is', { options: ['144 cm²', '60 cm²', '124 cm²'], answer: '124 cm²', skill: 'combine', hints: ['hAdd'] });
       /* "64 + 60 = 124 cm²" */
       const sum = sumRow(r3, ['64', '+', '60'], ['c-blue', 'c-purple']);
       await UI.say('a1done', 'top', { at: [
@@ -167,12 +167,20 @@
       await UI.say('usePi227', 'top', { at: [['Use', () => loose(p.showNote())]] });
       await c.wait(G.T.SHORT);
 
-      /* the semicircle: lit on "semicircle", with its radius */
+      /* the semicircle: lit on "semicircle", with its radius. The circle's missing half is drawn
+         in faintly below it (dashed), so it is seen as half of a circle of radius 7 cm. The
+         formula is not shown: that is the question (the hint gives it after a wrong answer). */
+      const ghost = G.S('path', { d: `M${f.X(0)} ${f.Y(8)} A${7 * u} ${7 * u} 0 0 0 ${f.X(14)} ${f.Y(8)}`, class: 'ghost-half' }, f.gTop);
+      gsap.set(ghost, { opacity: 0 });
       const r1 = await ask(c, p, 'qSemi', [['semicircle', () => {
         loose(G.splitColours(f)); loose(B.focus(f, ['semi'])); only(dims, [rad, radL]);
+        const len = ghost.getTotalLength();
+        G.fromTo(ghost, { opacity: 1, strokeDashoffset: len, strokeDasharray: `${len} ${len}` }, { strokeDashoffset: 0, duration: 0.9, ease: 'power2.inOut',
+          onComplete: () => gsap.set(ghost, { strokeDasharray: '7 7', strokeDashoffset: 0 }) });
         G.go(radL, { scale: 1.15, transformOrigin: '50% 50%', duration: 0.3, yoyo: true, repeat: 1 });
       }]], 'The area of the <em class="c-mango">semicircle</em> is', { options: ['154 cm²', '77 cm²', '22 cm²'], answer: '77 cm²', hints: ['hSemi'] });
       await sayCalc('w2semi', r1, '= <b>½ × 22/7 × 7 × 7</b>', 'Half');
+      G.go(ghost, { opacity: 0, duration: 0.5 });
       await c.wait(G.T.BEAT);
 
       /* the rectangle */
@@ -185,7 +193,7 @@
 
       /* the whole shape */
       const r3 = await ask(c, p, 'qWhole', [['whole shape', () => { loose(B.unfocus(f)); only(dims); loose(G.outlineGlow(f)); }]],
-        'The area of the <em class="c-cyan">whole shape</em> is', { options: ['189 cm²', '266 cm²', '210 cm²'], answer: '189 cm²', hints: ['hAdd'] });
+        'The area of the <em class="c-cyan">whole shape</em> is', { options: ['266 cm²', '210 cm²', '189 cm²'], answer: '189 cm²', skill: 'combine', hints: ['hAdd'] });
       /* "77 + 112 = 189 cm²": on "189" the two parts settle together */
       const sum = sumRow(r3, ['77', '+', '112'], ['c-mango', 'c-blue']);
       const combine = async () => {
@@ -335,7 +343,7 @@
         G.go(f.outlineEl, { opacity: 0.35, duration: 0.4 });
         only(dims, [d20, d14]); B.lit(d20); B.lit(d14);
         loose(G.outlineGlow({ outlineEl: bigOutline, gTop: f.gTop }));
-      }]], 'The area of the <em class="c-blue">big rectangle</em> is', { options: ['280 m²', '68 m²', '34 m²'], answer: '280 m²', hints: ['hRect'] });
+      }]], 'The area of the <em class="c-blue">big rectangle</em> is', { options: ['68 m²', '34 m²', '280 m²'], answer: '280 m²', hints: ['hRect'] });
       await sayCalc('w4big', r1, '= <b>20 × 14</b>', '20');
       unlit(d20, d14);
       await c.wait(G.T.BEAT);
@@ -381,7 +389,7 @@
 
       /* the path */
       const r3 = await ask(c, p, 'qPath', [['path', () => glowPart(frame)]],
-        'The area of the <em class="c-gold">path</em> is', { options: ['440 m²', '120 m²', '160 m²'], answer: '120 m²', hints: ['hSub'] });
+        'The area of the <em class="c-gold">path</em> is', { options: ['440 m²', '120 m²', '160 m²'], answer: '120 m²', skill: 'combine', hints: ['hSub'] });
       /* "280 − 160 = 120 m²" */
       const sum = sumRow(r3, ['280', '−', '160'], ['c-blue', 'c-purple']);
       await UI.say('a4done', 'top', { at: [
@@ -434,7 +442,7 @@
         gsap.set(dash, { opacity: 1 }); loose(B.draw(dash, 0.7));
         only(marks, [rO, rOl]);
         G.go(rOl, { scale: 1.15, transformOrigin: '0% 50%', duration: 0.3, yoyo: true, repeat: 1 });
-      }]], 'The area of the <em class="c-blue">big circle</em> is', { options: ['615.44 cm²', '87.92 cm²', '2461.76 cm²'], answer: '615.44 cm²', hints: ['hCircle'] });
+      }]], 'The area of the <em class="c-blue">big circle</em> is', { options: ['87.92 cm²', '615.44 cm²', '2461.76 cm²'], answer: '615.44 cm²', hints: ['hCircle'] });
       await sayCalc('w5big', r1, '= <b>3.14 × 14 × 14</b>', '3.14');
       await c.wait(G.T.BEAT);
 
@@ -470,7 +478,7 @@
 
       /* the ring */
       const r3 = await ask(c, p, 'qRing', [['ring', () => glowPart(ring)]],
-        'The area of the <em class="c-gold">ring</em> is', { options: ['929.44 cm²', '50.24 cm²', '301.44 cm²'], answer: '301.44 cm²', hints: ['hSub'] });
+        'The area of the <em class="c-gold">ring</em> is', { options: ['929.44 cm²', '50.24 cm²', '301.44 cm²'], answer: '301.44 cm²', skill: 'combine', hints: ['hSub'] });
       /* "615.44 − 314 = 301.44 cm²" */
       const sum = sumRow(r3, ['615.44', '−', '314'], ['c-blue', 'c-purple']);
       await UI.say('a5done', 'top', { at: [

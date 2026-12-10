@@ -131,3 +131,39 @@ The tests drive installed Microsoft Edge through `playwright-core` 1.65 (headles
 - **Frame drops with the voice on.** In headless Edge, a 100–200 ms frame occurs at some clip starts, 2–3 per 35 s. No script runs in those frames, so it is the browser's own audio or raster work. Headless renders in software with no audio device, so this is **unverified on real hardware**. It needs a check on a real low-end laptop.
 - **No touch-device test.** Viewports were tested by size only (1024×768 letterboxes the stage). Drag on a real tablet was not tested.
 - **AUDIT items still open:** #3 (area3 and final have no spoken question), #5 (silent openings), #6 (long passive stretches such as the formulas showcase), #8 (two forward controls).
+
+---
+
+# Feedback round (screen-by-screen review)
+
+## Changes
+
+| # | Feedback | What was done | Where |
+|---|---|---|---|
+| 1 | Dashed lines look too thick | Height and radius marks: 2.25–2.5 px dashes on a soft dark track (`.mark-under`), with no heavy casing | `css/style.css`, `js/geo.js` |
+| 2 | No need for a Done button | A tap on a choice answers it. The choice shows as picked for 160 ms, then turns green (right) or red and shakes (wrong). A tap during that check is ignored, so a double tap counts once. Keyboard: arrows move, Enter picks. | `js/ui.js` (dropdown, bigChoices) |
+| 3 | No need for a "Correct!" label | Removed. Green or red, plus the sound effect, gives the feedback. | `js/ui.js`, scenes |
+| 4 | Box borders still showing after the answer | The green glow now lasts only for the moment of the answer (`.ans.good`). An answered box melts into plain text with no frame. | `css/style.css` |
+| 5 | Fractions should look like LaTeX | `22/7` and `½` are stacked fractions (numerator, bar, denominator) everywhere: captions, the Swifty bubble, the "Use π" notes, the working, the formula cards. Screen readers hear "22 over 7". | `js/core.js` (`G.math`), `css/style.css` (`.frac`) |
+| 6 | Screen gets stuck for 3–4 s | **Cause:** every voice clip was a separate `<audio>` element preloading from the network. The browser limits how many media elements load at once, so the clip Swifty needed could wait behind others. Its cues follow the clip's clock, so the screen stood still for up to 4 s; then the line restarted in the browser voice. **Fix:** (a) clips are fetched whole into memory (blob URLs), so a clip starts at once and never stops to buffer. (b) The lesson never waits on audio. If a clip has not started after 0.7 s, or stops for 0.6 s, the line continues on its own clock at the recorded pace. When the clip plays, it joins at the matching point. | `js/audio.js` |
+| 7 | Lots of empty space; enlarge text and shapes | Figures are about 20% larger on area1–5, final, len2, len3 and len5. The working panel goes from 22 to 26–27 px (labels, answers, working). Figure labels go from 22 to 24 px. Rows are spaced for the larger text. | scenes, `css/style.css` |
+| 8 | Cut points misplaced (laser screen) | Each point sat about 18 px up and to the left. The pop-in tween set its transform origin only at the end, so GSAP added a translate that never went away. The origin is now set from the first frame. The points sit exactly on the inner corner and on the two edges where a cut from it lands. | `js/scenes/cut.js` |
+| 9 | Too many units and labels on screen; animation and game feel | (a) **Parts fold into the whole:** in len3, after "10 + 8 = 18 cm" lands, the 10 cm and 8 cm part labels glide into the 18 cm and disappear, so the side carries one length. (b) **Earned energy:** a right answer sends a glowing orb from the answer to its Portal energy segment. The segment fills when it lands, it blocks nothing, and reduced motion skips it. | `js/scenes/lengths.js`, `js/controls.js` |
+
+## Regression after this round
+
+| Test | Result |
+|---|---|
+| Full lesson, auto-answer, fast | 19/19 screens, no errors |
+| Full lesson, every question wrong first (1.5 s before the right pick) | 19/19 screens, no errors |
+| Stress (8 tests) | 8/8, with the tests updated for tap-to-answer |
+| Voice clips delayed by 3 s (slow network) | The line continues on its own clock after 0.7 s and the clip joins in step (seeked to about 2.5 s). The screen no longer stands still. |
+| Voice clips at normal speed | The clip leads from 0 and the fallback never starts |
+| Maths (`node tools/check_math.mjs`) | PASS 223, FAIL 0, WARN 0 |
+| Cut points | Each point's centre is exactly on its vertex or edge (682,392), (850,392), (682,560); the transform has no offset |
+| Text overlap scan, real pace | No new overlaps. Flags: the known formulas name boxes, plus two short, intended moments in len3 (the 8 cm copy lifting off the top label; sum numbers lifting off their digits) |
+
+## Still unverified
+
+- The freeze fix was proven with simulated network delay in headless Edge. **It has not been checked on the user's own machine and network.**
+- **Untested case:** under `file://`, fetch cannot read clips, so the code falls back to the clip's own path. The late-or-stuck clock still keeps the lesson moving, but this path was not tested.

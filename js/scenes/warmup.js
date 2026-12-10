@@ -157,7 +157,7 @@
       const makeFormulas = () => {
         if (m2) return;
         m2 = UI.dragMatch({
-          cards: FORMULA_ORDER.map((id) => ({ id, label: byId(id).formula, html: `<span class="lbl">Area =</span><span>${byId(id).formula}</span>` })),
+          cards: FORMULA_ORDER.map((id) => ({ id, label: byId(id).formula, html: `<span class="lbl">Area =</span><span>${G.math(byId(id).formula)}</span>` })),
           zones: fZones, cardW: BOX_W, cardY: ROW_TRAY + BOX_H / 2, cardXs: COLS, cls: 'formula',
           onMatch: (z) => glowShape(z.accept),
         });
@@ -218,7 +218,7 @@
       this.name.textContent = s.name;
       const slot = H('div', { class: 'fs-slot', style: `top:${FS.CARD_DY}px` }, this.box);
       this.card = H('div', { class: 'fs-card' }, slot);
-      this.card.innerHTML = `<span class="lbl">Area =</span><span>${s.formula}</span>`;
+      this.card.innerHTML = `<span class="lbl">Area =</span><span>${G.math(s.formula)}</span>`;
       gsap.set([this.p.g, f.outlineEl, this.name, this.card], { opacity: 0 });
       this.st = { x: FS.focus.x, y: FS.focus.y, k: FS.focus.k, o: 0, glow: 0 };
       this.apply = this.apply.bind(this);

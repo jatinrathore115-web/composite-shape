@@ -70,6 +70,12 @@
     return { x: (r.left - s.left) / G.scale, y: (r.top - s.top) / G.scale, w: r.width / G.scale, h: r.height / G.scale };
   };
 
+  /* Maths in an HTML string, written as in a book: "22/7" and "½" become stacked fractions
+     (numerator over a bar over the denominator). Text only, never inside a tag: no tag here
+     holds a digit followed by "/". */
+  const FRAC = (n, d) => `<span class="frac" role="math" aria-label="${n} over ${d}"><span class="fn">${n}</span><span class="fd">${d}</span></span>`;
+  G.math = (html) => String(html).replace(/(\d+)\/(\d+)/g, (_, n, d) => FRAC(n, d)).replace(/½/g, FRAC(1, 2));
+
   /* ---------- element helpers ---------- */
   const NS = 'http://www.w3.org/2000/svg';
   G.S = (tag, attrs, parent) => {

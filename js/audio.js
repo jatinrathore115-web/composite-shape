@@ -233,27 +233,31 @@
      line was to show is always shown. */
   const LINES = window.VO_LINES || {};
   const CUES = window.VO_CUES || {};
-  const cache = {};
-  /* Clips come down a few at a time, in the lesson's order. Asking for all of them at once
-     made the browser fetch every clip together, and the line Swifty needed then could not
-     start until the rest had come in: the first screens went silent. A line asked for before
-     its turn in the queue is fetched at once (VO.play). */
-  const LOADS = 3, queue = [];
+  const cache = {};   // key -> its <audio>, made when the line is first played
+  /* Clips come down a few at a time, in the lesson's order, each fetched whole into memory
+     (a blob URL). A clip in memory starts at once and never stops part-way to buffer: with
+     one <audio> element preloading per clip, the browser's cap on media loads left the line
+     Swifty needed waiting behind the others, and the lesson (whose cues follow the clip's own
+     clock) stood still until it came. A line asked for before its turn is fetched at once
+     (VO.play). Where fetch cannot be used (file://), the clip's own path is played. */
+  const LOADS = 3, queue = [], blobs = {}, fetching = {};
   let loading = 0;
+  const srcFor = (k) => {
+    if (blobs[k]) return Promise.resolve(blobs[k]);
+    if (!fetching[k]) {
+      loading++;
+      fetching[k] = fetch(`assets/vo/${k}.m4a`)
+        .then((r) => { if (!r.ok) throw new Error(r.status); return r.blob(); })
+        .then((b) => (blobs[k] = URL.createObjectURL(b)))
+        .catch(() => `assets/vo/${k}.m4a`)
+        .finally(() => { loading--; pump(); });
+    }
+    return fetching[k];
+  };
   const pump = () => {
     while (loading < LOADS && queue.length) {
       const k = queue.shift();
-      if (cache[k]) continue;
-      const a = new Audio();
-      a.preload = 'auto';
-      cache[k] = a;
-      loading++;
-      let over = false;
-      const next = () => { if (over) return; over = true; clearTimeout(t); loading--; pump(); };
-      const t = setTimeout(next, 8000);
-      a.addEventListener('canplaythrough', next, { once: true });
-      a.addEventListener('error', next, { once: true });
-      a.src = `assets/vo/${k}.m4a`;
+      if (!blobs[k] && !fetching[k]) srcFor(k);
     }
   };
   const normW = (w) => String(w).toLowerCase().replace(/[’]/g, "'").replace(/^[^\wπ½']+|[^\wπ²']+$/g, '');
@@ -276,7 +280,8 @@
   const duckOn = () => { clearTimeout(duckT); A.duck(true); };
   const duckOff = () => { clearTimeout(duckT); duckT = setTimeout(() => A.duck(false), 450); };
   const STOPPED = {};   // what stop() hands a line's finish: it did not get to the end
-  const STALL_MS = 4000;   // how long a clip may take to start before the speech voice takes over
+  const LATE_MS = 700;     // a clip not started by then: the line runs on its own clock meanwhile
+  const STUCK_MS = 600;    // a playing clip whose time has not moved for this long is buffering
   const VO = (G.VO = {
     cur: null, curResolve: null, lastKey: null,
     text(key) { return (LINES[key] && LINES[key].text) || key; },
@@ -311,7 +316,7 @@
     },
     preload(keys) {
       // only lines that have a clip: every clip has a cue table (tools/make_vo.py, then make_cues.py)
-      (keys || Object.keys(LINES)).forEach((k) => { if (CUES[k] && !cache[k] && !queue.includes(k)) queue.push(k); });
+      (keys || Object.keys(LINES)).forEach((k) => { if (CUES[k] && !blobs[k] && !fetching[k] && !queue.includes(k)) queue.push(k); });
       pump();
     },
     stop(resolveIt = true) {
@@ -371,7 +376,8 @@
           if (this.curResolve === finish) this.curResolve = null;
           resolve(how !== STOPPED);
         };
-        const watch = () => { if (done) return; if (clock) fire(clock()); raf = requestAnimationFrame(watch); };
+        let tick = null;   // per frame, before the cues: the clip's health (see below)
+        const watch = () => { if (done) return; if (tick) tick(); if (clock) fire(clock()); raf = requestAnimationFrame(watch); };
         this.curResolve = finish;
         if (G.fast) { setTimeout(finish, 60); return; }
         // no voice: hold for as long as the line lasts, so the lesson keeps its pace and the
@@ -411,25 +417,71 @@
         // a line with no clip yet goes straight to the speech voice (no request, no wait)
         if (!table) { speak(); return; }
         let a = cache[key];
-        if (!a) { a = new Audio(`assets/vo/${key}.m4a`); cache[key] = a; }
+        if (!a) { a = new Audio(); a.preload = 'auto'; cache[key] = a; }
         try { a.currentTime = 0; } catch (e) { /* not loaded yet */ }
         this.cur = a;
         a.onended = finish;
-        // a clip that will not start (still coming down, or stuck) is not left silent: after a
-        // few seconds the speech voice says the line instead
-        let started = false;
-        a.onplaying = () => { started = true; };
-        setTimeout(() => { if (!done && !started && this.cur === a && !this.paused) { try { a.pause(); } catch (e) { /* */ } this.cur = null; speak(); } }, STALL_MS);
-        // a clip that fails part-way is stopped first, so it can never play over the speech voice
-        a.onerror = () => { if (this.cur === a) { try { a.pause(); } catch (e) { /* */ } this.cur = null; speak(); } };
-        // the clip's own clock, stretched onto the timings if it is a different recording
-        clock = () => {
-          if (this.cur !== a) return 0;
-          const k = table && isFinite(a.duration) && a.duration > 0 ? table.d / a.duration : 1;
-          return a.currentTime * k;
+        /* The lesson never waits on the network. The clip's own clock leads while it plays;
+           if it is late to start, or stops to buffer, the line goes on at once on a clock of its
+           own (GSAP's, so a pause holds it too) at the recorded pace, and when the clip plays
+           again it is moved to that point and leads again: the words, the cues and the
+           animations keep going, and the voice joins them in step. */
+        const k = () => (isFinite(a.duration) && a.duration > 0 ? table.d / a.duration : 1);   // a different recording is stretched onto the timings
+        let vt = null, vFrom = 0, vTs = 1;
+        const vtime = () => vFrom + vt.time() / vTs;
+        const onOwn = (from) => {
+          if (vt || done) return;
+          vFrom = from; vTs = gsap.globalTimeline.timeScale() || 1;
+          vt = gsap.to({}, { duration: Math.max(0.05, table.d + 0.25 - from) * vTs, ease: 'none', onComplete: () => {
+            // the clip never came back: the line ends without it
+            if (this.cur === a) { try { a.pause(); } catch (e) { /* */ } this.cur = null; }
+            finish();
+          } });
+          this.holdT = vt;
         };
-        const p = a.play();
-        if (p && p.catch) p.catch(() => { if (this.cur === a) { this.cur = null; clock = null; speak(); } });
+        const backOnClip = () => {
+          const t = vtime();
+          vt.kill(); vt = null; this.holdT = null;
+          try { a.currentTime = t / k(); } catch (e) { /* */ }
+          lastT = a.currentTime;
+        };
+        let started = false, lastT = -1, lastMove = performance.now(), lastFrame = lastMove;
+        tick = () => {
+          if (this.cur !== a) return;
+          const now = performance.now(), gap = now - lastFrame;
+          lastFrame = now;
+          const moving = !a.paused && a.currentTime !== lastT;
+          if (moving) started = true;
+          // (a clip not yet started counts as late from the moment it was asked for, even while
+          // it is still being fetched and has not been told to play)
+          if (this.paused || (started && a.paused) || gap > 250) {
+            lastMove = now;               // paused, or the page itself was busy: not a stall
+          } else if (moving) {
+            lastMove = now;
+            if (vt) backOnClip();         // the clip is playing again: it leads from here
+          } else if (!vt && now - lastMove > (started ? STUCK_MS : LATE_MS)) {
+            onOwn(started ? a.currentTime * k() : 0);
+          }
+          lastT = a.currentTime;
+        };
+        // a clip that will not start or fails: the speech voice says the line, unless the line
+        // is already going on its own clock (then it goes on, with its words on screen)
+        const fail = () => {
+          if (this.cur !== a || done) return;
+          try { a.pause(); } catch (e) { /* */ }
+          this.cur = null;
+          if (!vt) { clock = null; tick = null; speak(); }
+        };
+        a.onerror = fail;
+        clock = () => (vt ? vtime() : this.cur === a ? a.currentTime * k() : 0);
+        const start = () => {
+          if (done || this.cur !== a) return;
+          if (this.paused) { this.wasPlaying = true; return; }   // VO.resume starts it
+          const p = a.play();
+          if (p && p.catch) p.catch((e) => { if (e && e.name !== 'AbortError') fail(); });
+        };
+        if (a.getAttribute('src')) start();
+        else srcFor(key).then((u) => { if (!a.getAttribute('src')) a.src = u; start(); });
         watch();
         this.safety = setTimeout(finish, estimate(spoken) * 2 + 4000);
       });

@@ -249,9 +249,11 @@
       const a = (ang * Math.PI) / 180;
       const g = S('g', { class: 'radius' }, o.parent || this.gMarks);
       const x1 = this.X(cx), y1 = this.Y(cy), x2 = this.X(cx + rad * Math.cos(a)), y2 = this.Y(cy + rad * Math.sin(a));
+      // a soft continuous track under the dashes keeps them clear on any fill (not a ring round each dash)
+      const under = S('line', { x1, y1, x2, y2, class: 'mark-under' }, g);
       const ln = S('line', { x1, y1, x2, y2, class: 'dot-line dash', stroke: color }, g);
       const dot = S('circle', { cx: x1, cy: y1, r: 5.5, fill: o.dot || '#7FC8FF', stroke: '#07132F', 'stroke-width': 1.5 }, g);
-      const m = { id, g, line: ln, dot, x1, y1, x2, y2 };
+      const m = { id, g, line: ln, under, dot, x1, y1, x2, y2 };
       this.marks[id] = m;
       return m;
     }
@@ -259,10 +261,11 @@
     height(id, x, yTop, yFoot, color = COL.gold, raDir = 1) {
       const g = S('g', { class: 'height' }, this.gMarks);
       const X = this.X(x), Y1 = this.Y(yTop), Y2 = this.Y(yFoot);
+      const under = S('line', { x1: X, y1: Y1, x2: X, y2: Y2, class: 'mark-under' }, g);
       const ln = S('line', { x1: X, y1: Y1, x2: X, y2: Y2, class: 'dot-line', stroke: color }, g);
       const s = 12;
       const ra = S('path', { d: `M${X + raDir * s} ${Y2} L${X + raDir * s} ${Y2 - s} L${X} ${Y2 - s}`, class: 'ra', stroke: color }, g);
-      const m = { id, g, line: ln, ra };
+      const m = { id, g, line: ln, under, ra };
       this.marks[id] = m;
       return m;
     }
@@ -377,13 +380,14 @@
       const later = [m.ra].filter(Boolean);
       if (m.dot) gsap.set(m.dot, { opacity: 0 });
       gsap.set(later, { opacity: 0 });
-      gsap.set(m.line, { opacity: 0 });
+      const lines = [m.line, m.under].filter(Boolean);   // the dashes and their track grow together
+      gsap.set(lines, { opacity: 0 });
       gsap.set(m.g, { opacity: 1 });
       if (m.dot) await G.to(m.dot, { opacity: 1, duration: 0.2, ease: 'power2.out' });
       // the line grows out of its start, so its dots or dashes stay still as it is drawn
       const x2 = +m.line.getAttribute('x2'), y2 = +m.line.getAttribute('y2');
-      gsap.set(m.line, { attr: { x2: m.line.getAttribute('x1'), y2: m.line.getAttribute('y1') }, opacity: 1 });
-      await G.to(m.line, { attr: { x2, y2 }, duration: dur, ease: 'power1.inOut' });
+      gsap.set(lines, { attr: { x2: m.line.getAttribute('x1'), y2: m.line.getAttribute('y1') }, opacity: 1 });
+      await G.to(lines, { attr: { x2, y2 }, duration: dur, ease: 'power1.inOut' });
       if (later.length) await G.to(later, { opacity: 1, duration: 0.25, ease: 'power2.out' });
     },
   });

@@ -38,13 +38,13 @@
   function panel(noteHTML) {
     const p = H('div', { class: 'panel' }, UI.layer);
     let top = 20, i = 0, note = null;
-    if (noteHTML) { note = H('div', { class: 'note' }, p, noteHTML); gsap.set(note, { opacity: 0 }); top = 58; }
+    if (noteHTML) { note = H('div', { class: 'note' }, p, G.math(noteHTML)); gsap.set(note, { opacity: 0 }); top = 66; }
     p.showNote = () => (note ? G.fromTo(note, { opacity: 0, x: 20 }, { opacity: 1, x: 0, duration: 0.4, ease: 'power3.out' }) : Promise.resolve());
     p.row = (labelHTML, dd) => {
-      const r = H('div', { class: 'prow', style: `top:${top + i * 118}px` }, p);
+      const r = H('div', { class: 'prow', style: `top:${top + i * 130}px` }, p);
       i++;
       const lbl = H('div', { class: 'lbl' }, r, labelHTML);
-      const d = UI.dropdown({ parent: r, x: 0, y: 40, w: 190, tag: 'right', ...dd });
+      const d = UI.dropdown({ parent: r, x: 0, y: 46, w: 206, h: 54, ...dd });
       const calc = H('div', { class: 'calc' }, r);
       // the answer becomes plain text: its working closes up to it ("64 cm² = 8 × 8")
       d.melted.then(({ right, dur }) => G.go(calc, { left: right + 14, duration: dur, ease: 'power2.inOut' }));
@@ -56,7 +56,7 @@
   }
   /* the working for an answer, said as it is written in: it comes in on the first word said */
   const sayCalc = (key, row, html, first) => UI.say(key, 'top', { at: [[first, () => loose(showCalc(row, html))]] });
-  const showCalc = (row, html) => { row.calc.innerHTML = html; return G.fromTo(row.calc, { opacity: 0, x: -8 }, { opacity: 1, x: 0, duration: 0.35 }); };
+  const showCalc = (row, html) => { row.calc.innerHTML = G.math(html); return G.fromTo(row.calc, { opacity: 0, x: -8 }, { opacity: 1, x: 0, duration: 0.35 }); };
   /* Ask one question: Swifty asks it (`at`: beats on its words), then its row comes in and the
      box starts to glow. Resolves with the row once it is answered. */
   async function ask(c, p, key, at, labelHTML, dd) {
@@ -96,7 +96,7 @@
     async run(c) {
       await UI.interlude(['learntComposite', 'nowArea']);
 
-      const u = 24, f = G.buildFig(c.board, 'L1', { u, ox: 640 - 9 * u, oy: 470, hidden: true });
+      const u = 28, f = G.buildFig(c.board, 'L1', { u, ox: 640 - 9 * u, oy: 482, hidden: true });
       const d8 = f.dimH('t8', 0, 8, 8, -32, '8 cm'), d10 = f.dimH('t10', 8, 18, 6, -32, '10 cm');
       const d6 = f.dimV('r6', 0, 6, 18, 36, '6 cm'), dl8 = f.dimV('l8', 0, 8, 0, -36, '8 cm'), d18 = f.dimH('b18', 0, 18, 0, 36, '18 cm');
       const dims = [d8, d10, d6, dl8, d18];
@@ -146,7 +146,7 @@
   SC.push({
     id: 'area2', title: 'Area: add the parts',
     async run(c) {
-      const u = 20, f = G.buildFig(c.board, 'SEMI', { u, ox: 640 - 7 * u, oy: 520, hidden: true });
+      const u = 25, f = G.buildFig(c.board, 'SEMI', { u, ox: 640 - 7 * u, oy: 572, hidden: true });
       const semi = f.parts.semi;
       const rad = f.radius('rad', 7, 8, 7, 0, COL.gold);
       const radL = f.inLabel('radL', semi, 10.5, 9.1, '7 cm', 'word-gold');
@@ -216,7 +216,7 @@
   SC.push({
     id: 'area3', title: 'Area: three parts',
     async run(c) {
-      const u = 20, f = G.buildFig(c.board, 'HOUSE', { u, ox: 640 - 9 * u, oy: 520, hidden: true });
+      const u = 24, f = G.buildFig(c.board, 'HOUSE', { u, ox: 640 - 9 * u, oy: 574, hidden: true });
       const d6 = f.dimV('l6', 10, 16, 0, -36, '6 cm', { ext2: 5 }), d10 = f.dimV('l10', 0, 10, 0, -36, '10 cm');
       const d8 = f.dimH('t8', 10, 18, 5, -28, '8 cm'), d5 = f.dimV('i5', 0, 5, 18, -18, '5 cm', { ext: false });
       const d16 = f.dimV('r16', 0, 16, 18, 40, '16 cm', { ext2: 5 }), d18 = f.dimH('b18', 0, 18, 0, 36, '18 cm');
@@ -252,12 +252,12 @@
       const { tri, sq, rc } = f.parts;
       const L1 = f.inLabel('a_tri', tri, 5, 12, '30 cm²', 'area', { into: true });
       const L2 = f.inLabel('a_sq', sq, 5, 5, '100 cm²', 'area', { into: true });
-      const L3 = f.inLabel('a_rc', rc, 14, 2.5, '40 cm²', 'area', { into: true });
+      const L3 = f.inLabel('a_rc', rc, 13.4, 2.5, '40 cm²', 'area', { into: true });
       hideAll(L1, L2, L3);
       /* a part's working, in two steps: its name and how it is worked out come in as the part is
          named, and "= its area" only when the number is said */
       const work = (y, head, res) => {
-        const e = H('div', { class: 'work', style: `top:${y}px` }, UI.layer, head + ' <span class="res" style="display:inline-block">= <b>' + res + '</b></span>');
+        const e = H('div', { class: 'work', style: `top:${y}px` }, UI.layer, G.math(head) + ' <span class="res" style="display:inline-block">= <b>' + res + '</b></span>');
         const r = e.querySelector('.res');
         gsap.set(e, { opacity: 0 });
         gsap.set(r, { opacity: 0 });
@@ -266,9 +266,9 @@
           res: () => loose(G.fromTo(r, { opacity: 0, x: -6 }, { opacity: 1, x: 0, duration: 0.35, ease: 'power3.out' })),
         };
       };
-      const wT = work(318, '<span class="k">Triangle</span><span class="c-sun">½ × 10 × 6</span>', '30 cm²');
+      const wT = work(300, '<span class="k">Triangle</span><span class="c-sun">½ × 10 × 6</span>', '30 cm²');
       const wS = work(386, '<span class="k">Square</span><span class="c-blue">10 × 10</span>', '100 cm²');
-      const wR = work(454, '<span class="k">Rectangle</span><span class="c-coral">8 × 5</span>', '40 cm²');
+      const wR = work(472, '<span class="k">Rectangle</span><span class="c-coral">8 × 5</span>', '40 cm²');
       /* the shape comes apart before the working is said, one change after another: the lengths
          step aside (they would not line up with the parts), the parts take their own colours,
          then they move apart. The triangle is then lit on its word. */
@@ -315,7 +315,7 @@
   SC.push({
     id: 'area4', title: 'Area: take a part away',
     async run(c) {
-      const u = 22, f = G.buildFig(c.board, 'PATH', { u, ox: 640 - 10 * u, oy: 522, hidden: true });
+      const u = 26, f = G.buildFig(c.board, 'PATH', { u, ox: 640 - 10 * u, oy: 568, hidden: true });
       const d20 = f.dimH('t20', 0, 20, 14, -32, '20 m'), d14 = f.dimV('r14', 0, 14, 20, 38, '14 m');
       const dIL = f.dimH('il', 2, 18, 2, -22, '16 m', { ext: false }), dIW = f.dimV('iw', 2, 12, 18, -22, '10 m', { ext: false });
       const pw = f.dimH('pw', 0, 2, 7, 0, '', { gold: true, ext: false }), pwl = f.label('pwl', -0.6, 7, '2 m', 'word-gold', 'end');
@@ -406,7 +406,7 @@
   SC.push({
     id: 'area5', title: 'Area: take a part away',
     async run(c) {
-      const u = 12, f = G.buildFig(c.board, 'RING', { u, ox: 640, oy: 388, hidden: true });
+      const u = 14, f = G.buildFig(c.board, 'RING', { u, ox: 640, oy: 398, hidden: true });
       const { ring, disc } = f.parts;
       const a = Math.PI / 6;
       const rO = f.radius('R', 0, 0, 14, 30, COL.gold);

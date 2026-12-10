@@ -107,7 +107,7 @@ button:focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; }
 .dim .ext { stroke: rgba(169,196,228,.55); stroke-width: 1.4; }
 .dim.gold line.arrow { stroke: var(--gold); }
 .dim-label, .fig-label {
-  font: 700 22px var(--fMath); fill: var(--text);
+  font: 700 24px var(--fMath); fill: var(--text);
   paint-order: stroke; stroke: #07132F; stroke-width: 6px; stroke-linejoin: round;
   dominant-baseline: central;
 }
@@ -123,7 +123,7 @@ button:focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; }
 .dim.blank .dim-label { fill: var(--gold); }
 .fig-label.sm { font-size: 20px; }
 .fig-label.name { font: 700 20px var(--fTitle); }
-.fig-label.area { font: 800 22px var(--fMath); }
+.fig-label.area { font: 800 24px var(--fMath); }
 .fig-label.word-cyan { fill: var(--cyan); }
 .fig-label.word-gold { fill: var(--gold); }
 /* a label written inside a shape (Fig.inLabel): kept fully inside the shape, with a soft shadow
@@ -131,14 +131,17 @@ button:focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; }
 .fig-label.in { stroke: rgba(4,12,36,.5); stroke-width: 3px; filter: url(#txtShadow); }
 /* ...on a bright fill (yellow, mint, coral...) white or gold letters need a firmer dark rim to read */
 .fig-label.in { stroke: rgba(8,10,40,.86); stroke-width: 5px; }
-.dot-line { stroke-width: 3.5; stroke-dasharray: 0.1 9; stroke-linecap: round; fill: none; }
-/* a radius: clean long dashes with crisp ends (still dashed when the stage is drawn small) */
-.dot-line.dash { stroke-width: 3.5; stroke-dasharray: 11 7; stroke-linecap: butt; }
+/* A height: fine short dashes (the textbook mark for a perpendicular height). A radius: longer
+   dashes. Both sit on one soft, continuous dark track (.mark-under) that keeps them clear on a
+   bright fill: a dark ring round every dot made the line read as a heavy chain. */
+.dot-line { stroke-width: 2.25; stroke-dasharray: 5 4; stroke-linecap: butt; fill: none; }
+.dot-line.dash { stroke-width: 2.5; stroke-dasharray: 9 6; stroke-linecap: butt; }
+.mark-under { stroke: #0A0C2E; stroke-opacity: .38; stroke-width: 5; stroke-linecap: round; fill: none; pointer-events: none; }
 .hl-edge { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .tick { stroke: var(--gold); stroke-width: 3; stroke-linecap: round; }
 .ra { fill: none; stroke: var(--gold); stroke-width: 2; }
 /* marks drawn over a shape keep a slim dark casing, so they stay clear on every fill (geo.js #casing) */
-.dot-line, .ra, .tick, .div-line, .hl-edge, .cut-line, .seg-cap { filter: url(#casing); }
+.ra, .tick, .div-line, .hl-edge, .cut-line, .seg-cap { filter: url(#casing); }
 .cut-point .halo { fill: rgba(255,190,69,.28); }
 .cut-point .core { fill: var(--gold); stroke: #FFF2CF; stroke-width: 2; }
 .cut-point.pulse .halo { animation: haloPulse 1.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
@@ -374,13 +377,14 @@ button:focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; }
 @keyframes navHint { 0%,100% { box-shadow: 0 0 0 rgba(0,229,255,0); } 50% { box-shadow: 0 0 18px rgba(0,229,255,.45); } }
 
 /* ---------------- Area calculation panel ---------------- */
-.panel { position: absolute; left: 800px; top: 150px; width: 440px; }
-.panel .note { font: 500 18px/1.35 var(--fMath); color: var(--text2); margin-bottom: 10px; }
+.panel { position: absolute; left: 790px; top: 140px; width: 460px; }
+.panel .note { font: 500 21px/1.35 var(--fMath); color: var(--text2); margin-bottom: 10px; }
 .panel .note b { color: var(--gold); font-weight: 700; }
-.prow { position: absolute; left: 0; width: 440px; height: 112px; }
-.prow .lbl { font: 500 22px var(--fMath); color: var(--text); }
+.prow { position: absolute; left: 0; width: 460px; height: 124px; }
+.prow .ans { font-size: 25px; }
+.prow .lbl { font: 500 26px var(--fMath); color: var(--text); }
 .prow .lbl em { font-style: normal; font-weight: 700; }
-.prow .calc { position: absolute; left: 204px; top: 40px; height: 50px; font: 600 22px/50px var(--fMath); color: var(--text2); white-space: nowrap; opacity: 0; }
+.prow .calc { position: absolute; left: 220px; top: 46px; height: 54px; font: 600 26px/54px var(--fMath); color: var(--text2); white-space: nowrap; opacity: 0; }
 .prow .calc b { color: var(--text); }
 .prow .calc b, .prow .calc .op { display: inline-block; }   /* each piece of a sum shows on its own (sumRow) */
 .prow.past .lbl { color: var(--text2); }
@@ -416,8 +420,8 @@ button:focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; }
 /* the choices draw the eye together twice as they arrive, then rest; no endless pulsing */
 .bigopt.ask { box-shadow: 0 0 12px rgba(255,190,69,.25); animation: askPulse 1.6s ease-in-out .4s 2; }
 
-.work { position: absolute; left: 800px; width: 440px; font: 600 23px/1.3 var(--fMath); color: var(--text); white-space: nowrap; }
-.work .k { color: var(--text2); font-weight: 500; font-size: 18px; display: block; margin-bottom: 2px; }
+.work { position: absolute; left: 790px; width: 460px; font: 600 27px/1.3 var(--fMath); color: var(--text); white-space: nowrap; }
+.work .k { color: var(--text2); font-weight: 500; font-size: 20px; display: block; margin-bottom: 2px; }
 
 /* Two-ways workspaces */
 .ws-title { position: absolute; top: 132px; font: 700 21px var(--fTitle); color: var(--text2); letter-spacing: .04em; }
@@ -580,29 +584,26 @@ button:focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; }
 /* the ends of each part of a side measured in parts (js/scenes/lengths.js, challenge 3) */
 .seg-cap { stroke: #E8F1FF; stroke-width: 3; stroke-linecap: round; }
 
-/* ---------------- Choose, then Done (UI.dropdown, UI.bigChoices) ----------------
-   A choice is only selected (it can be changed); Done gives the answer. A right answer glows and
-   "Correct!" rises over it: no tick icons. */
+/* ---------------- Tap to answer (UI.dropdown, UI.bigChoices) ----------------
+   A tap answers. The choice lights for a short beat (the tap is seen to land), then:
+   right: green, with the correct sound; wrong: red and a shake, with the wrong sound, then struck
+   out. Colour and sound say it: no label, no tick icons. */
 .menu.dd .opts { display: flex; flex-direction: column; gap: 4px; }
 .opt.sel { background: rgba(70,220,255,.2); box-shadow: inset 0 0 0 2px var(--cyanB); }
 .opt.right { color: #08241B; background: var(--ok); box-shadow: 0 0 16px rgba(66,221,164,.55); }
-.dd-done, .big-done { border: 0; border-radius: 10px; cursor: pointer; font: 800 20px var(--fTitle); letter-spacing: .03em; color: #2A1A00;
-  background: linear-gradient(180deg, #FFD37A, #F5A623); box-shadow: inset 0 -3px 0 rgba(120,60,0,.35), 0 4px 12px rgba(0,0,0,.3);
-  transition: transform .12s, filter .15s, opacity .15s; }
-.dd-done { height: 44px; margin-top: 4px; }
-.dd-done:hover:not(:disabled), .big-done:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
-.dd-done:active:not(:disabled), .big-done:active:not(:disabled) { transform: translateY(1px) scale(.98); }
-.dd-done:disabled, .big-done:disabled { cursor: default; color: rgba(169,196,228,.7); background: rgba(70,90,130,.35); box-shadow: none; }
-.big-done { position: absolute; width: 360px; height: 58px; font-size: 24px; }
+.opt.wrong { color: #fff; background: rgba(255,105,120,.85); box-shadow: 0 0 14px rgba(255,105,120,.5); }
 .bigopt.sel { border-color: var(--cyanB); box-shadow: 0 0 0 2px var(--cyanB), 0 8px 22px rgba(0,0,0,.35); background: linear-gradient(180deg, #1A4378, #12305C); }
 .bigopt.right { box-shadow: 0 0 20px rgba(66,221,164,.5); }
-/* a value chosen but not yet given (Done) */
+.bigopt.wrong { background: rgba(80,20,40,.95); box-shadow: 0 0 18px rgba(255,105,120,.45); }
+/* the tapped value, in the box while it is checked */
 .ans.pend { border-color: var(--cyanB); }
 .ans.pend .v { color: var(--text); }
-/* given and right: a green glow round the box, before it melts into plain text */
-.ans.done { box-shadow: 0 0 0 3px rgba(66,221,164,.35), 0 0 18px rgba(66,221,164,.45); }
-.ok-tag { position: absolute; z-index: 40; pointer-events: none; padding: 4px 12px; border-radius: 999px; white-space: nowrap;
-  font: 800 18px var(--fTitle); letter-spacing: .03em; color: #062A1E; background: var(--ok); box-shadow: 0 0 14px rgba(66,221,164,.6); }
+/* the box answers too: green at once when right (it then settles and melts into plain text) */
+.ans.good { border-color: var(--ok); box-shadow: 0 0 0 3px rgba(66,221,164,.35), 0 0 18px rgba(66,221,164,.45); }
+.ans.good .v { color: var(--ok); }
+/* ...red while a wrong value is shown and shaken off */
+.ans.bad { border-color: var(--bad); box-shadow: 0 0 0 3px rgba(255,105,120,.3), 0 0 16px rgba(255,105,120,.4); }
+.ans.bad .v { color: var(--bad); }
 :focus-visible { outline: 3px solid #FFD37A; outline-offset: 3px; }
 
 /* ---------------- Lesson controls (js/controls.js): Replay, Pause, Settings ----------------
@@ -670,10 +671,29 @@ body.rm .bigopt.ask, body.rm .nav-btn.hint, body.rm .card.acc::before { animatio
 /* ---------- Reasoning question: a narrow column between the two ways ---------- */
 .bigopt.why { width: 290px; height: 62px; padding: 0 14px; text-align: left; white-space: normal;
   font: 700 16px/1.22 var(--fTitle); }
-.big-done.why { width: 290px; height: 46px; font-size: 20px; }
 
 /* area2: the circle's missing half, faint and dashed (the semicircle is half of this circle) */
 .ghost-half { fill: rgba(255,173,66,.08); stroke: #FFAD42; stroke-width: 2.5; stroke-linecap: round; pointer-events: none; }
 
 /* a heading line too long for one row: two balanced rows, so the pill never reaches the controls */
 #instr .line.wrap { white-space: normal; max-width: 640px; text-wrap: balance; font-size: 24px; line-height: 29px; }
+.ans.good, .ans.bad { animation: none; }   /* the waiting pulse gives way to the answer's colour */
+
+/* an answer that has melted into its line keeps no frame at all (its green flash came before) */
+.ans.done.melt { border-color: transparent; background-color: transparent; box-shadow: none; }
+
+/* ---------------- Fractions, written as in a maths book (G.math) ----------------
+   22/7 and ½ are stacked: the numerator over a bar over the denominator, centred on the line */
+.frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle;
+  font-size: .68em; line-height: 1.02; margin: 0 .12em; font-variant-numeric: lining-nums tabular-nums;
+  position: relative; top: -.04em; white-space: nowrap; }
+.frac .fn { padding: 0 .18em .07em; border-bottom: max(1.5px, .09em) solid currentColor; align-self: stretch; text-align: center; }
+.frac .fd { padding: .07em .18em 0; }
+
+/* the energy an answer earns, on its way to the Portal energy meter (controls.js, earn) */
+.en-orb { position: absolute; width: 16px; height: 16px; border-radius: 50%; pointer-events: none; z-index: 60;
+  background: radial-gradient(circle, #FFFFFF 0 28%, #9AF3FF 45%, rgba(70,220,255,0) 72%);
+  box-shadow: 0 0 14px 4px rgba(70,220,255,.75); }
+.en-orb.trail { box-shadow: 0 0 8px 2px rgba(70,220,255,.5); }
+/* in smaller text (the notes, the working, the small headings) the fraction is kept large enough to read */
+.panel .note .frac, .work .frac, .prow .calc .frac { font-size: .8em; }

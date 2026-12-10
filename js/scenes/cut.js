@@ -26,7 +26,7 @@
      Returns { el, at }: pass `at` to UI.say. */
   function spoken(cls, style, label, pieces) {
     const el = H('div', { class: cls, style }, UI.layer,
-      (label ? `<span class="k">${label[0]}</span>` : '') + pieces.map(([h]) => `<span class="s" style="display:inline-block">${h}</span>`).join(''));
+      (label ? `<span class="k">${label[0]}</span>` : '') + pieces.map(([h]) => `<span class="s" style="display:inline-block">${G.math(h)}</span>`).join(''));
     const k = el.querySelector('.k'), ss = el.querySelectorAll('.s');
     if (k) gsap.set(k, { opacity: 0 });
     gsap.set(ss, { opacity: 0 });
@@ -85,7 +85,9 @@
       // the points take no taps until they have appeared (on "glowing points")
       gsap.set(gPts.children, { opacity: 0 });
       gPts.style.pointerEvents = 'none';
-      const showPoints = () => G.goFrom(gPts.children, { opacity: 0, scale: 0.3 }, { opacity: 1, scale: 1, transformOrigin: '50% 50%', duration: 0.45, stagger: 0.18, ease: 'back.out(2)',
+      // (the origin is given from the first frame: given only at the end, GSAP would shift each
+      // point to keep it still as the origin moved, and the point would end off its place)
+      const showPoints = () => G.goFrom(gPts.children, { opacity: 0, scale: 0.3, transformOrigin: '50% 50%' }, { opacity: 1, scale: 1, transformOrigin: '50% 50%', duration: 0.45, stagger: 0.18, ease: 'back.out(2)',
         onComplete: () => { gPts.style.pointerEvents = ''; } });
       const VALID = { 'corner-right': 'h', 'right-corner': 'h', 'corner-bottom': 'v', 'bottom-corner': 'v' };
       /* the hand shows a cut: from the inner corner to the right (h) or down (v) */
@@ -443,7 +445,7 @@
           const y = ROW0 + n * ROWH;
           const lbl = H('div', { class: 'small-row-lbl', style: `left:${x0}px;top:${y + 12}px` }, UI.layer, `<span class="c-${p.own}">${p.name}</span>`);
           G.goFrom(lbl, { opacity: 0, x: -10 }, { opacity: 1, x: 0, duration: 0.3 });
-          const dd = UI.dropdown({ parent: UI.layer, x: x0 + 140, y, w: 160, h: 46, options: q.opts, answer: q.ans, hints: [q.hint], tag: 'right' });
+          const dd = UI.dropdown({ parent: UI.layer, x: x0 + 140, y, w: 160, h: 46, options: q.opts, answer: q.ans, hints: [q.hint] });
           gsap.from(dd.el, { opacity: 0, x: -10, duration: 0.3, clearProps: 'opacity,x' });
           await c.wait(G.T.SHORT);
           await dd.activate();
@@ -498,7 +500,7 @@
       await c.wait(G.T.LOOK);
 
       /* Explain it: "Why do both methods give the same total area?" The two ways and their
-         totals stay in view; the answer is chosen between them, then given with Done.
+         totals stay in view; a tap on a reason between them answers.
          A wrong answer brings a clue on the figures (their pieces flash: different pieces,
          the same L-shape); the right one is said back and both outlines glow. */
       const flashPieces = () => [L, R].forEach((f) => Object.values(f.parts).forEach((p, i) => {
@@ -522,7 +524,7 @@
   SC.push({
     id: 'final', title: 'Final challenge',
     async run(c) {
-      const u = 20, f = G.buildFig(c.board, 'FINAL', { u, ox: 384 - 9 * u, oy: 572, hidden: true });
+      const u = 24, f = G.buildFig(c.board, 'FINAL', { u, ox: 384 - 9 * u, oy: 590, hidden: true });
       const { semi, par } = f.parts;
       const h = f.height('h', 5.5, 10, 0, COL.gold, 1);
       const hl = f.inLabel('hl', par, 6.1, 5, '10 cm', 'word-gold', { anchor: 'start' });
@@ -543,7 +545,7 @@
       /* "The top of the parallelogram is the diameter of the semicircle. Use pi = 22/7": the top
          edge is traced on "top", it lights again on "diameter", the semicircle glows on
          "semicircle", and the note comes in on "Use" */
-      const note = H('div', { class: 'work', style: 'top:212px;font:600 19px Inter,sans-serif;color:#A9C4E4' }, UI.layer, 'Use <b style="color:#FFBE45">π = 22/7</b>');
+      const note = H('div', { class: 'work', style: 'top:196px;font:600 21px Inter,sans-serif;color:#A9C4E4' }, UI.layer, G.math('Use <b style="color:#FFBE45">π = 22/7</b>'));
       gsap.set(note, { opacity: 0 });
       await UI.say('finalNote', 'top', { at: [
         ['top', () => { gsap.set(top, { opacity: 1 }); loose(B.draw(top, 0.6)); }],
@@ -552,7 +554,7 @@
         ['Use', () => G.goFrom(note, { opacity: 0, x: 16 }, { opacity: 1, x: 0, duration: 0.4, ease: 'power3.out' })],
       ] });
       await c.wait(G.T.SHORT);
-      const ask = H('div', { class: 'work', style: 'top:262px;font:500 23px Inter,sans-serif' }, UI.layer, 'The area of the shape is');
+      const ask = H('div', { class: 'work', style: 'top:252px;font:500 26px Inter,sans-serif' }, UI.layer, 'The area of the shape is');
       await G.fromTo(ask, { opacity: 0, x: 16 }, { opacity: 1, x: 0, duration: 0.4, ease: 'power3.out' });
       const ch = UI.bigChoices({ x: 800, y: 310, options: ['294 cm²', '217 cm²', '147 cm²'], answer: '217 cm²', hints: ['hFinal1', 'hFinal2'],
         onWrong: (n) => {
@@ -576,7 +578,7 @@
       /* "Parallelogram. 14 × 10 = 140 cm²": the base is traced on "14", the height swells on
          "times 10" */
       const base = f.edge('base', [[0, 0], [14, 0]], COL.cyanH, 6);
-      const w1 = spoken('work', 'top:300px', ['Parallelogram', 'Parallelogram', () => loose(B.focus(f, ['par'], 0.3))], [
+      const w1 = spoken('work', 'top:290px', ['Parallelogram', 'Parallelogram', () => loose(B.focus(f, ['par'], 0.3))], [
         ['<span class="c-blue">14</span>', '14', () => { gsap.set(base, { opacity: 1 }); loose(B.draw(base, 0.5)); }],
         ['<span class="c-blue">&nbsp;×&nbsp;10</span>', 'times 10', () => loose(B.pulse(hl, 1))],
         ['&nbsp;=&nbsp;', 'equals'],
@@ -590,7 +592,7 @@
       const rad = f.radius('rad', 11, 10, 7, 0, COL.gold, { parent: semi.g });
       const rl = f.inLabel('rl', semi, 14.5, 11.1, '7 cm', 'word-gold', { into: true });
       gsap.set([rad.g, rl], { opacity: 0 });
-      const w2 = spoken('work', 'top:376px', ['Semicircle', 'Semicircle', () => {
+      const w2 = spoken('work', 'top:380px', ['Semicircle', 'Semicircle', () => {
         loose(B.focus(f, ['semi'], 0.3));
         G.go(base, { opacity: 0, duration: 0.3 });
         G.go([h.g, hl], { opacity: 0.3, duration: 0.3 });     // the parallelogram's height rests
@@ -616,7 +618,7 @@
         gsap.to(f.outlineEl, { opacity: 1, duration: 0.3 });
         f.divs.forEach((d) => G.go(d, { opacity: 0, duration: 0.4 }));
       };
-      const w3 = spoken('work', 'top:452px', ['Total', null], [
+      const w3 = spoken('work', 'top:478px', ['Total', null], [
         ['140', '140', () => loose(settle())],
         ['&nbsp;+&nbsp;', 'plus'],
         ['77', '77'],

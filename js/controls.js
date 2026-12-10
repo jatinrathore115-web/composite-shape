@@ -64,22 +64,45 @@
         { x: Math.cos(a) * d, y: Math.sin(a) * d, opacity: 0, scale: 0.4, duration: 0.6, ease: 'power2.out', onComplete: () => p.remove() });
     }
   }
+  /* The energy an answer earns flies to its segment: a small glowing orb with a short trail
+     leaves the answer and arcs up to the meter, and the segment fills as it lands. It starts
+     once the answer is marked right and lands within a second, never in the way of the lesson
+     (no input is blocked, nothing waits for it). Reduced motion: the segment just fills. */
+  function earn(fromEl, id, land) {
+    const seg = segEl[id];
+    if (G.reduced || !fromEl || !seg || !fromEl.isConnected) { land(); return; }
+    const a = G.rectOf(fromEl), b = G.rectOf(seg);
+    if (!a.w && !a.h) { land(); return; }
+    const p0 = { x: a.x + a.w / 2, y: a.y + a.h / 2 }, p2 = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+    const dist = Math.hypot(p2.x - p0.x, p2.y - p0.y);
+    const c = { x: (p0.x + p2.x) / 2 + (p2.x < p0.x ? 1 : -1) * 0.18 * dist, y: Math.min(p0.y, p2.y) - 0.22 * dist };
+    const at = (t) => { const u = 1 - t; return { x: u * u * p0.x + 2 * u * t * c.x + t * t * p2.x, y: u * u * p0.y + 2 * u * t * c.y + t * t * p2.y }; };
+    const hud = $('#hud');
+    const orbs = [0, 1, 2].map((i) => H('i', { class: 'en-orb' + (i ? ' trail' : ''), style: `left:0;top:0;${i ? `opacity:${0.55 - i * 0.18};transform:scale(${1 - i * 0.25})` : ''}` }, hud));
+    A.sfx('fly');
+    const k = { p: 0 };
+    let landed = false;
+    const done = () => { if (landed) return; landed = true; orbs.forEach((o) => o.remove()); land(); };
+    gsap.to(k, { p: 1, duration: Math.min(0.95, 0.45 + dist / 1400), ease: 'power1.in',
+      onUpdate: () => orbs.forEach((o, i) => { const q = at(Math.max(0, k.p - i * 0.06)); gsap.set(o, { x: q.x, y: q.y, xPercent: -50, yPercent: -50 }); }),
+      onComplete: done, onInterrupt: done });
+    setTimeout(done, 2500);   // whatever happens to the flight, the segment fills
+  }
   G.Progress = {
     SKILLS,
     view(id) { viewed.add(id); },
     /* an answer was given right: key (unique in the lesson), skill, supported (it took a hint).
        Counted once: a replayed screen, or Back then Next, does not count it again. */
-    record(key, skill, supported) {
+    record(key, skill, supported, fromEl) {
       if (done.has(key) || !SKILLS.some((s) => s.id === skill)) return false;
       done.set(key, { skill, supported: !!supported });
-      paint();
-      celebrate(skill);
+      earn(fromEl, skill, () => { paint(); celebrate(skill); });
       return true;
     },
     /* an answer box (choiceLogic): attempts = wrong tries before the right one */
-    answer(o, attempts) {
+    answer(o, attempts, fromEl) {
       const skill = o.skill || SCENE_SKILL[G.current];
-      if (skill) this.record(`${G.current}|${o.id || o.answer}`, skill, attempts > 0);
+      if (skill) this.record(`${G.current}|${o.id || o.answer}`, skill, attempts > 0, fromEl);
     },
     summary() {
       const all = [...done.values()];

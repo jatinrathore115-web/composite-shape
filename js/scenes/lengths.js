@@ -93,6 +93,19 @@
       return v;
     });
   }
+  /* The parts of a side, once their sum is written as the side's own length, fold into it:
+     each part's label glides onto the whole side's label and is gone, its marks fading, and the
+     whole length gives a small nod. The side then carries one length, as it would in a book
+     (no "10 cm" and "8 cm" left under the "18 cm" they made). */
+  async function foldInto(parts, whole, extra = []) {
+    G.Audio.sfx('fly');
+    const dur = G.reduced ? 0.01 : 0.55;
+    await Promise.all(parts.map((d, i) => G.to(d.label, { attr: { x: whole.lx, y: whole.ly }, opacity: 0, duration: dur, delay: i * 0.06, ease: 'power2.in' })));
+    G.go([...parts.map((d) => d.g), ...extra], { opacity: 0, duration: 0.3 });
+    gsap.set(parts.map((d) => d.g), { pointerEvents: 'none' });
+    G.Audio.sfx('drop');
+    nod(whole.label, 1.16);
+  }
   /* "a + b = c", built where the answer is, on the words of the reason (key):
        the answer (now the length's label) gives way to a slot made for the sum;
        on each number's word its side lights and the number flies from its label into the slot,
@@ -266,7 +279,7 @@
   SC.push({
     id: 'len2', title: 'Missing lengths',
     async run(c) {
-      const u = 22, ox = 640 - 7 * u, oy = 530;
+      const u = 25, ox = 640 - 7 * u, oy = 566;
       const f = G.buildFig(c.board, 'SEMI', { u, ox, oy, hidden: true });
       const semi = f.parts.semi;
       const d15 = f.dimV('t15', 0, 15, 14, 40, '15 cm', { ext2: 7 });
@@ -307,7 +320,7 @@
         onWrong: () => { B.lit(d14); trace(diam, 0.4); } });
       only(all, [d15, d14, dR]);
       // "This dashed line is the radius. Choose its length." The radius is picked out on its name
-      const radOn = (on) => { gsap.set(dR.line, { filter: on ? 'url(#edgeGlow)' : 'none' }); gsap.to(dR.line, { strokeWidth: on ? 5 : 3.5, duration: 0.3 }); };
+      const radOn = (on) => { gsap.set(dR.line, { filter: on ? 'url(#edgeGlow)' : 'none' }); gsap.to(dR.line, { strokeWidth: on ? 4 : 2.5, duration: 0.3 }); };
       await ask(q1, dR, 'l2ask', 'Choose', [['radius', () => { radOn(true); loose(B.pulse(dR.dot, 1)); }]], { f, at: { x: at1.x, y: f.Y(8) - 22 } });
       radOn(false);
       /* why: "The radius is half the diameter. 14 ÷ 2 = 7 cm" */
@@ -358,7 +371,7 @@
   SC.push({
     id: 'len3', title: 'Missing lengths',
     async run(c) {
-      const u = 20, ox = 640 - 9 * u, oy = 470;
+      const u = 23, ox = 640 - 9 * u, oy = 524;
       const f = G.buildFig(c.board, 'HOUSE', { u, ox, oy, hidden: true });
       const d16 = f.dimV('r16', 0, 16, 18, 40, '16 cm', { ext2: 5 });
       const d10 = f.dimV('l10', 0, 10, 0, -40, '10 cm');
@@ -478,8 +491,10 @@
         { word: '8', t: '8', from: seg8, bend: 1, lit: () => B.lit(seg8) },
         '18 cm', () => { unlit(sq10, seg8); trace(bottom, 0.6); });
       await c.wait(G.T.BEAT);
-      only(all.concat(parts));
-      G.go([bottom, ...caps], { opacity: 0, duration: 0.5 });
+      // the two parts have become the one 18 cm side: they fold into it
+      G.go(bottom, { opacity: 0, duration: 0.5 });
+      await foldInto(parts, dB, caps);
+      only(all);
       await UI.next();
     },
   });
@@ -618,7 +633,7 @@
   SC.push({
     id: 'len5', title: 'Missing lengths',
     async run(c) {
-      const u = 13, ox = 640, oy = 385;
+      const u = 15, ox = 640, oy = 396;
       const f = G.buildFig(c.board, 'RING', { u, ox, oy, hidden: true });
       const ring = f.parts.ring, disc = f.parts.disc;
       const d28 = f.dimV('d28', -14, 14, -14, -40, '28 cm', { extFrom: 0 });

@@ -291,7 +291,7 @@
 
   /* ---------- the bubble (ground) ---------- */
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  const wordsHtml = (t) => esc(t).split(/(\s+)/).map((w) => (w.trim() ? `<span class="w">${w}</span>` : w)).join('');
+  const wordsHtml = (t) => esc(t).split(/(\s+)/).map((w) => (w.trim() ? `<span class="w">${G.math(w)}</span>` : w)).join('');
   let open = false;
   /* The bubble hugs its line: the lines are balanced (.txt: text-wrap balance), then the bubble
      shrinks to the longest of them, so a line that wraps leaves no empty band down the right. */

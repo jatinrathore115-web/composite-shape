@@ -8,7 +8,7 @@ Legend: rows marked `*` are feedback lines, said only after a wrong answer. A hi
 
 ## Flags at a glance
 
-**21 lines have no recorded clip (and no cue table).** 13 are older lines; the last 8 are new in this round (square units and the reasoning question in twoWays). All of them play with the browser voice, which differs from the recorded "Samantha" voice:
+**28 lines have no recorded clip (and no cue table).** 13 are older lines; 8 came with the square units and the reasoning question in twoWays; the last 7 are new in the full-project review round (taking a shape out, area3 part by part, the final challenge step by step). All of them play with the browser voice, which differs from the recorded "Samantha" voice:
 
 | key | screen | caption |
 |---|---|---|
@@ -33,6 +33,13 @@ Legend: rows marked `*` are feedback lines, said only after a wrong answer. A hi
 | `whyRight` | 17 twoWays | Yes! Each way covers the same L-shape exactly once. |
 | `whyHint1` | 17 twoWays | Do both sets of pieces fill the same L-shape? |
 | `whyHint2` | 17 twoWays | Different pieces, but each way fills the whole L-shape. |
+| `pullOut` | 8 remove | Take the inner rectangle out. |
+| `pullFurther` | 8 remove, 14 area4, 15 area5 | Pull it a little further out. (shape let go too soon) |
+| `qTri` | 13 area3 | What is the area of the triangle? |
+| `hAdd3` | 13 area3 | Add the areas of the three parts. |
+| `parTop` | 18 final | Opposite sides of a parallelogram are equal, so the top is also 14 cm. |
+| `qRadius` | 18 final | What is the radius of the semicircle? |
+| `qPar` | 18 final | What is the area of the parallelogram? |
 
 They are all missing from `assets/vo/manifest.json` too. `tools/make_vo.py` and then `tools/make_cues.py` would create them. For every other line, the clip and cue table match the current spoken text: the SHA-1 in the manifest and `vo_cues.js` equals the one `make_vo.py` / `make_cues.py` would compute, so no clip is out of date.
 
@@ -53,6 +60,8 @@ They are all missing from `assets/vo/manifest.json` too. `tools/make_vo.py` and 
 **Gaps (no line exists):** area3 (screen 13) and the final question (screen 18) have no spoken question. Only the on-screen text "The area of the shape is" appears.
 
 ## Script by screen
+
+**Openings (final QA round):** no screen opens in silence any more where a new figure appears. area1–area5 say their task first (`findArea`, `findPath`, `findRing`) and the figure is drawn from "Find"; its lengths come in after. len3 and len5 open with `lookShape`. len1 and len4 continue the figure of the screen before, and their given lengths come in without a line (about 2 s).
 
 ### 1. intro
 
@@ -128,6 +137,7 @@ They are all missing from `assets/vo/manifest.json` too. `tools/make_vo.py` and 
 
 | key | caption (text) | spoken (say, if different) | clip | suggested spoken rewrite |
 |---|---|---|---|---|
+| `lookShape` | Look at this composite shape. |  | yes | (the figure is drawn from "this"; len5 opens the same way) |
 | `findLengths` | Find the missing lengths. |  | yes |  |
 | `tapBox` | Tap the glowing box, then choose a length. |  | yes |  |
 | *`hl3a` | Take the 10 cm away from the total height. | Take the 10 centimeters away from the total height. | yes |  |
@@ -142,8 +152,12 @@ They are all missing from `assets/vo/manifest.json` too. `tools/make_vo.py` and 
 
 | key | caption (text) | spoken (say, if different) | clip | suggested spoken rewrite |
 |---|---|---|---|---|
-| `defRemove` | A composite shape can also be made by removing one shape from another. |  | yes |  |
+| `pullOut` | Take the inner rectangle out. |  | **no** |  |
+| *`pullFurther` | Pull it a little further out. |  | **no** |  |
 | `alsoComposite` | This is also a composite shape. |  | yes |  |
+| `defRemove` | A composite shape can also be made by removing one shape from another. |  | yes |  |
+
+The learner takes the inner rectangle out (drag, tap or Enter) before the definition, as they joined the shapes before `defJoin` on screen 4.
 
 ### 9. len4
 
@@ -207,7 +221,14 @@ They are all missing from `assets/vo/manifest.json` too. `tools/make_vo.py` and 
 | key | caption (text) | spoken (say, if different) | clip | suggested spoken rewrite |
 |---|---|---|---|---|
 | `findArea` | Find the area of this composite shape. |  | yes |  |
-| *`h3a` | Split the shape into a triangle, a square and a rectangle. | Split the shape into a triangle, a square, and a rectangle. | yes |  |
+| `qTri` | What is the area of the triangle? |  | **no** |  |
+| *`sumTri` | Triangle: ½ × base × height | Triangle. Half times base times height. | yes |  |
+| `qSquare` | What is the area of the square? |  | yes |  |
+| *`hSquare` | Area of a square = side × side | The area of a square is side times side. | yes |  |
+| `qRect` | What is the area of the rectangle? |  | yes |  |
+| *`hRect` | Area of a rectangle = length × breadth | The area of a rectangle is length times breadth. | yes |  |
+| `qWhole` | Now find the area of the whole shape. |  | yes |  |
+| *`hAdd3` | Add the areas of the three parts. |  | **no** |  |
 | *`h3b` | ½ × 10 × 6,  10 × 10,  8 × 5 — now add them. | Half times 10 times 6. 10 times 10. And 8 times 5. Now add them. | yes |  |
 | `a3done` | 30 + 100 + 40 = 170 cm² | Triangle, 30. Square, 100. Rectangle, 40. Together, 170 square centimeters. | yes |  |
 
@@ -290,11 +311,18 @@ They are all missing from `assets/vo/manifest.json` too. `tools/make_vo.py` and 
 |---|---|---|---|---|
 | `findArea` | Find the area of this composite shape. |  | yes |  |
 | `finalNote` | The top of the parallelogram is the diameter of the semicircle. | The top of the parallelogram is the diameter of the semicircle. Use pi equals 22 over 7. | yes |  |
+| `parTop` | Opposite sides of a parallelogram are equal, so the top is also 14 cm. | Opposite sides of a parallelogram are equal. So the top is also 14 centimeters. | **no** |  |
+| `qRadius` | What is the radius of the semicircle? |  | **no** |  |
+| *`hl2a` | The radius is half of the diameter. |  | yes |  |
+| `qPar` | What is the area of the parallelogram? |  | **no** |  |
+| *`sumPar` | Parallelogram: base × height | Parallelogram. Base times height. | yes |  |
+| `finalPar` | Parallelogram = 14 × 10 = 140 cm² | Parallelogram. 14 times 10 equals 140 square centimeters. | yes |  |
+| `qSemi` | What is the area of the semicircle? |  | yes |  |
+| *`hSemi` | A semicircle is half a circle: ½ × π × radius² | A semicircle is half a circle. Use half, times pi, times radius squared. | yes |  |
+| `finalSemi` | Semicircle = ½ × 22/7 × 7 × 7 = 77 cm² | Semicircle. Half, times 22 over 7, times 7, times 7, equals 77 square centimeters. | yes |  |
+| `qWhole` | Now find the area of the whole shape. |  | yes |  |
 | *`hFinal1` | Add the area of the parallelogram and the area of the semicircle. | Add the area of the parallelogram, and the area of the semicircle. | yes |  |
 | *`hFinal2` | Parallelogram = base × height.  Semicircle = ½ × π × 7 × 7 | Parallelogram is base times height. Semicircle is half, times pi, times 7, times 7. | yes |  |
-| `excellent` | Excellent! |  | yes |  |
-| `finalPar` | Parallelogram = 14 × 10 = 140 cm² | Parallelogram. 14 times 10 equals 140 square centimeters. | yes |  |
-| `finalSemi` | Semicircle = ½ × 22/7 × 7 × 7 = 77 cm² | Semicircle. Half, times 22 over 7, times 7, times 7, equals 77 square centimeters. | yes |  |
 | `finalTotal` | 140 + 77 = 217 cm² | 140 plus 77 equals 217 square centimeters. | yes |  |
 
 ### 19. complete

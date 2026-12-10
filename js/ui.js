@@ -100,6 +100,10 @@
     gsap.killTweensOf(pill);
     const w0 = pill.offsetWidth;
     fill(text);
+    /* the first word is up as the bubble opens or resizes: it is about to be said, and the
+       bubble never stands empty while the clip starts (the rest light as they are said) */
+    const w0el = instrLine.querySelector('.w');
+    if (w0el) gsap.set(w0el, { opacity: 1, y: 0, scale: 1 });
     const w1 = pill.offsetWidth;
     instr.classList.remove('empty');
     if (instant) { gsap.set(pill, { autoAlpha: 1 }); return true; }
@@ -501,13 +505,21 @@
       A.init(); A.sfx('open');
       menu.classList.remove('hidden');
       // under the box; above it only if the stage has no room below
-      const r = G.rectOf(box), mh = menu.offsetHeight;
-      const roomUp = r.y - 8 - mh > 60;
-      const up = o.up ? roomUp : r.y + r.h + 8 + mh > 712 && roomUp;
-      const mw = menu.offsetWidth;
-      menu.style.left = x + (w - mw) / 2 + 'px';
-      menu.style.top = (up ? y - 8 - mh : y + h + 8) + 'px';
+      const r = G.rectOf(box), mh = menu.offsetHeight, mw = menu.offsetWidth;
+      const roomUp = r.y - 8 - mh > 60, roomBelow = r.y + r.h + 8 + mh <= 712;
+      /* o.side (answer panels): with no room below, the menu opens beside the box rather than
+         over the rows above it, so the answers the question builds on stay in view */
+      const side = !!o.side && !o.up && !roomBelow && r.x + r.w + 10 + mw < 1272;
+      const up = !side && (o.up ? roomUp : !roomBelow && roomUp);
       menu.classList.toggle('up', up);
+      menu.classList.toggle('side', side);   // shorter choices: measured again below
+      if (side) {
+        menu.style.left = x + w + 10 + 'px';
+        menu.style.top = y + (Math.min(r.y, 712 - menu.offsetHeight) - r.y) + 'px';
+      } else {
+        menu.style.left = x + (w - mw) / 2 + 'px';
+        menu.style.top = (up ? y - 8 - mh : y + h + 8) + 'px';
+      }
       box.classList.add('open');
       box.setAttribute('aria-expanded', 'true');
       gsap.killTweensOf(menu);

@@ -167,3 +167,133 @@ The tests drive installed Microsoft Edge through `playwright-core` 1.65 (headles
 
 - The freeze fix was proven with simulated network delay in headless Edge. **It has not been checked on the user's own machine and network.**
 - **Untested case:** under `file://`, fetch cannot read clips, so the code falls back to the clip's own path. The late-or-stuck clock still keeps the lesson moving, but this path was not tested.
+
+---
+
+# Full-project review round (master brief)
+
+This round audits every screen against the earlier requirements and the new master brief. It then fixes the highest-value gaps: maths and pedagogy first, then interaction, then shared UI rules. It does not redesign screens that already work.
+
+## Requirement traceability
+
+Sources: `docs/AUDIT.md` (issues #1–10), the earlier feedback rounds above, and the master brief. Status means what runs in the app now. Each item was checked in Edge (Playwright) unless it says otherwise.
+
+| Requirement | Source | Status | Notes |
+|---|---|---|---|
+| Correct maths in every question, answer, hint and working | brief | **Done, verified** | `tools/check_math.mjs`: 34 questions, PASS 237 / FAIL 0. Each distractor is a named misconception. |
+| Formulas taught before they are needed (semicircle, parallelogram top = base) | AUDIT #2 | **Done** | final: "opposite sides of a parallelogram are equal": the 14 cm is carried from the base to the top, then the radius is asked. area2: the circle's missing half is drawn in on "semicircle" (earlier round). |
+| No jump in difficulty; the hardest items are scaffolded | AUDIT #3 | **Done** | area3 and final are now asked part by part, like every other area screen. |
+| Every question is spoken | AUDIT #3 | **Done** | area3 and final rows each have a voiced question. 3 of these lines use the browser voice (see Limitations). |
+| Wrong-answer feedback explains the maths, with a visual | AUDIT #9, brief | **Done** | Every area-panel row now shows the part and the lengths it needs again on a wrong answer, while the hint is said. |
+| Active, not passive: the learner makes the composite | AUDIT #6, brief | **Done for removal** | remove, area4 and area5: the learner takes the shape out (drag, tap, or Enter/Space). Before, it lifted out by itself. |
+| One clear way forward; no unlabeled controls | AUDIT #8, brief | **Done** | The orb's icon changes with its action (arrow; tick for Finish; replay for Play again), and its aria-label names it. A text label beside the orb was added in this round, then removed in the final round at the user's request. The top-bar Next no longer pulses on the formulas screen. |
+| Answer menus never hide what the question builds on | brief (layout) | **Done** | An answer-panel menu with no room below now opens beside its box, not over the rows above it. |
+| No overlap between controls and content | brief (layout) | **Done** | The definition strip stays clear of the Continue orb. It moved up for the text label, then back to 612 px when the label was removed. Overlap scan: no new overlaps. |
+| No Done button; tap to answer | earlier feedback (user) | **Kept** | The brief suggests Done "where useful", but the user asked for no Done button, so that decision stands. Double-tap safety is retested. |
+| No "Correct!" label; no tick icons; no ABCD labels | earlier feedback, brief | **Kept** | — |
+| Stacked fractions, no answer borders, freeze fix, bigger figures, cut points | earlier feedback | **Kept** | Rechecked in the screenshots of this round. |
+| Reduced motion respected | brief | **Done** | Take-out: the hand rests on the shape, and the rim does not pulse. |
+| Keyboard access | brief | **Done** | Take-out shapes are focusable, and Enter or Space takes them out. Menus are unchanged (arrows, Enter). |
+| Silent openings (given lengths appear before any voice) | AUDIT #5 | **Open** | Fixing them needs new recorded lines; see Limitations. |
+| Long passive stretch on the formulas screen (≈45 s) | AUDIT #6 | **Open** | Back and Next allow skipping. Making it tap-to-reveal is the next candidate. |
+| 21 + 7 lines without a recorded clip | AUDIT #1 | **Open** | Needs `tools/make_vo.py` on the Mac that has the voice. |
+| Real-device checks (touch drag on a tablet, low-end laptop, ears-on audio) | earlier rounds | **Unverified** | Not possible from this machine. |
+
+## Changes
+
+| Screen | Change | Why |
+|---|---|---|
+| 8 remove | The learner takes the inner rectangle out ("Take the inner rectangle out."). It follows the finger and springs back if let go too soon ("Pull it a little further out."). Tap, Enter or Space also takes it out. Then come "This is also a composite shape" and the definition. | Same pattern as screen 4 (join, then define). Discover, then name. |
+| 13 area3 | Four rows: triangle (base 10 cm is shown inside the square, as the square's top side), square, rectangle, then the whole shape. In the total, "30 + 100 + 40" is built from the three answers as they are said, and the shape fuses on "170". | The first triangle area with 3 parts was a single 3-way question with no steps. |
+| 14 area4, 15 area5 | The learner takes out the lawn, and then the small circle. The path or ring then glows. | Subtraction is done, not watched. |
+| 18 final | "Opposite sides of a parallelogram are equal, so the top is also 14 cm" carries the 14 cm up from the base. Then four rows: the radius (= 14 ÷ 2), the parallelogram (14 × 10), the semicircle (½ × 22/7 × 7 × 7), and the whole (140 + 77 = 217, built from the answers). | Before, the radius and the reason for the top's length were only in the working, after the answer. |
+| Area rows (all) | A wrong answer lights the part and its lengths again. | AUDIT #9. |
+| Continue (all) | A text label beside the orb (removed again in the final round, at the user's request). | Controls say what they do. |
+| Panel menus (all) | They open beside the box when there is no room below. | The last row's menu covered the answers to be added. |
+| Progress | The Portal Energy totals follow the new questions: lengths 11, areas 17. The total is 38. | Each answer is still counted once. |
+
+New reusable pieces:
+- `G.dragOut(g, o)` (`js/core.js`): the take-out interaction, with drag, tap, keyboard, an idle hand, spring-back and cleanup.
+- `G.AreaKit` (`js/scenes/areas.js`): the answer panel, reused by the final screen.
+- `UI.dropdown({ side: true })`: the menu opens beside its box.
+
+## QA this round
+
+| Test | Result |
+|---|---|
+| Maths (`node tools/check_math.mjs`) | PASS 237, FAIL 0, WARN 0 (34 questions) |
+| Full lesson, auto-answer | 19/19 screens. Progress own 38 / total 38. No errors. |
+| Full lesson, every question wrong first | 19/19 screens. 35 helped + 3 own. No errors. |
+| Stress (8 tests) | 8/8. The big-choices test now runs on the twoWays reasoning question, because the final screen no longer uses big choices. |
+| Real mouse drag | Remove and area4: a short pull springs back and shows the hint; a full pull takes the shape out; Continue appears. Remove and area5 by keyboard (Enter): taken. |
+| Small viewport (800×450, compact) and reduced motion | Take-out works. The hand rests on the shape (reduced motion). No errors. |
+| Text overlap scan (full lesson) | Only the known formulas-screen false positives. |
+| Visual review | Contact sheets of area3, final (start to end), remove, area4, the open last-row menus (area2, area3, final), the definition strips and the last screen. |
+
+## Limitations
+
+- **Browser voice:** 7 new lines (`pullOut`, `pullFurther`, `qTri`, `hAdd3`, `parTop`, `qRadius`, `qPar`) use the browser voice, like the 21 older lines without clips. Their word timing is approximate. Recording them needs `tools/make_vo.py` and `tools/make_cues.py` on the Mac with the "Samantha" voice.
+- **Real devices:** touch drag was tested with a mouse in a headless browser only, not on a real tablet.
+- **Still open:** AUDIT #5 (silent openings) and the passive formulas showcase. Both are noted above as the next candidates.
+
+---
+
+# Final QA and polish round
+
+This round is a screen-by-screen pass over the whole lesson, from screen 1 to completion. It closes the items left open in the round above. It then rechecks every screen at real pace, with voice and screenshots.
+
+## Bugs found and fixed
+
+| # | Screen(s) | Bug | Fix | Evidence |
+|---|---|---|---|---|
+| 1 | All voiced lines | **Swifty's speech pill was empty when each line started.** Words light as they are said, so the pill showed nothing until the first word: up to 0.52 s per line, 2.3–3.2 s per screen. | The first word of each line shows at once (`swapLine` in `js/ui.js`). | Probe: the pill is empty for at most 67 ms (one frame) per line. |
+| 2 | Interludes (Swifty's big bubble) | The big bubble had the same empty gap. | The same rule, in `setLine` (`js/swifty.js`). | Probe: empty for 67 ms on area1 and 0 ms on compose. |
+| 3 | 3 formulas | **About 45 s of watching.** The five shapes opened one by one by themselves. | This round first made the learner tap each shape. The user then asked for the screen to stay an automatic, narrated introduction: it is an observation screen, and questions come later. The tap step and its prompt ("Tap a shape to find its area.") are removed. Each shape is drawn in the centre, its outline glows once, Swifty names it and gives its formula (the pill shows the same line), the base and height marks are drawn as they are said, and the formula card slides in. Then the shape moves to its place in the row. | Real-pace run with no input: all 5 shapes in order (parallelogram, circle, triangle, square, rectangle) in about 65 s, with Continue shown and no auto-advance. Pause, Resume, Replay, Back and Next mid-way: no duplicates and no leftover animation or voice. |
+| 4 | area1–area5, len3, len5 | **Silent openings:** the figure and its lengths appeared before any voice. | These screens now say their task first (`findArea`, `findPath`, `findRing`, `lookShape`, all with recorded clips). The figure is drawn on "Find" or "this". | Real-pace run: voice and drawing stay in step, with no voice overlap. |
+| 5 | 16 laser | "Now we have a rectangle and a square" could not be checked, because the shape's 12 cm height was not shown. | A 12 cm height label is shown. It fades during the cut and comes back when the parts rejoin. | Real-pace screenshots of the laser screen. |
+| 6 | 19 complete | The summary said "Subtract the area of removed shapes" but showed no picture of it. | A small path frame now stands beside the house, and its lawn lifts out on "Subtract". | Screenshot of the final state. |
+| 7 | 19 complete | Found in this round's screenshots: the house touched Swifty's wing, and the pair sat off-centre. | The house is at x 540 and the path at x 750. They are clear of Swifty and centred on the free part of the platform. | Probe and screenshot. |
+| 8 | All | The "Continue" text label beside the orb was removed at the user's request. | The definition strip went back to its original position (top 612 px). Files: `index.html`, `js/ui.js`, `css/style.css`. | Screenshots of the remove screen (with the strip) and the complete screen. |
+
+Checked and **not** a bug: one real-pace frame of the final screen shows a notch at the bottom-left of the glowing outline. That frame was caught while the outline was still being drawn. At rest the corner is clean (3× zoom screenshot).
+
+## Screen-by-screen QA
+
+"Interaction" is what the learner does on the screen. Every screen was played from start to end at real pace with voice (the journey run: 829 s, a screenshot every 3.5 s), and again in the fast runs.
+
+| # | Screen | Interaction | Maths / pedagogy check | Result |
+|---|---|---|---|---|
+| 1 | intro | Start | — | OK |
+| 2 | warmup | Answer the warm-up area questions | Answers match check_math | OK |
+| 3 | formulas | None (an automatic, narrated introduction) | Five formulas, with stacked fractions | Changed (#3) |
+| 4 | compose | Join the shapes | The definition comes after the action | OK |
+| 5–7 | len1, len2, len3 | Find the missing lengths | Opposite sides; sums and differences of lengths | OK (len3 opening fixed, #4) |
+| 8 | remove | Take the inner rectangle out | The definition comes after the action | OK |
+| 9–10 | len4, len5 | Find the missing lengths | — | OK (len5 opening fixed, #4) |
+| 11–13 | area1, area2, area3 | Answer panels, part by part, then the whole | Each distractor is a named misconception | OK (openings fixed, #4) |
+| 14–15 | area4, area5 | Take out the lawn or the small circle, then answer the panels | Big area minus small area; π = 3.14 is stated | OK |
+| 16 | laser | Cut the shape | The 12 cm height is shown | Fixed (#5) |
+| 17 | twoWays | Two cuts give the same total (126 cm²), then a "why" question | The area is the same either way | OK |
+| 18 | final | Radius, parallelogram, semicircle, whole | 14 ÷ 2 = 7; 14 × 10 = 140; ½ × 22/7 × 7 × 7 = 77; 140 + 77 = 217 | OK |
+| 19 | complete | Hear it again, Play again | Both adding and subtracting are pictured | Fixed (#6, #7) |
+
+## Tests run on the final code
+
+| Test | Result |
+|---|---|
+| Maths (`node tools/check_math.mjs`) | PASS 238, FAIL 0, WARN 0 |
+| Syntax (`node --check` on every JS file) | No errors |
+| Full lesson at real pace with voice and screenshots (journey2) | 19/19 screens in 829 s. Own 38 / 38. 103 clips played, 0 voice overlaps, no page or console errors. |
+| Memory over the full lesson | Heap 11–12 MB and about 300 DOM nodes on every screen: no growth. |
+| Full lesson, fast, all answers right | 19/19 screens. Own 38 / 38. No errors. |
+| Full lesson, fast, every question wrong first | 19/19 screens. Helped 35, own 3. No errors. |
+| Stress (8 tests: double and triple tap, bursts of taps, mashing Next and Back, Next during the voice, Replay, Pause, big choices, outside taps) | 8/8 when run on its own. One run alongside the overlap scan failed its "box turns green within 200 ms" check under load; the answer was still counted correctly. |
+| Text overlap scan at 1280×720 | Only the 4 known false positives on the formulas screen |
+| End-of-screen shots (complete at 1280; remove at 800 and at 1280 with reduced motion; area4 at 800) | Continue appears; no errors |
+
+## Limitations
+
+- **Browser voice:** 28 lines have no recorded clip and use the browser voice, so their word timing is estimated.
+- **No real devices:** nothing was tested on a tablet, with touch or on low-end hardware. Drag was tested with a mouse in headless Edge.
+- **len1 and len4** show their given lengths for about 2 s without a line, because the figure carries over from the screen before.
+- **Idle hints** (the hand) are off in fast mode, so the fast runs do not cover them. They were checked in the separate drag tests.

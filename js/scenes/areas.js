@@ -23,8 +23,35 @@
     G.Audio.sfx('whoosh');
     await G.to(f.g, { x: SHIFT, duration: 0.85, ease: 'power2.inOut' });
   }
+  /* The task is said first, and the figure is drawn as it is said (from "Find"); its lengths
+     come in after it, as what the task gives us. No screen opens in silence. */
+  async function sayDrawing(key, f, dur) {
+    let drawn = Promise.resolve();
+    await UI.say(key, 'top', { at: [['Find', () => { drawn = loose(G.revealFig(f, dur)); }]] });
+    await drawn;
+  }
   /* a part's rim lights for a moment */
   const glowPart = (p) => G.go(p.stroke, { opacity: 1, duration: 0.3, yoyo: true, repeat: 1 });
+  /* The learner takes a part out (the lawn, the small circle): ready() makes it draggable (on
+     the word that asks for it), p resolves as it is taken, done() waits for it to be gone,
+     showing the hand first if it is still there. */
+  function takeOut(part, label, onLift) {
+    let drag = null, taken = false, res;
+    const p = new Promise((r) => { res = r; });
+    const ready = () => {
+      if (drag) return;
+      drag = G.dragOut(part.g, { stroke: part.stroke, label, dist: 100, dx: 0.45, dy: -1,
+        onShort: () => UI.feedback('pullFurther'),
+        onLift: () => { taken = true; onLift(); res(); } });
+    };
+    const done = async () => {
+      ready();
+      if (!taken) drag.show();
+      await drag;
+      G.Hand.hide();
+    };
+    return { p, ready, done };
+  }
   /* the parts become one shape again */
   function fuse(f) {
     G.Audio.sfx('fuse');
@@ -35,16 +62,16 @@
 
   /* The panel on the right: a note on top if given (hidden until showNote), then one row per
      question: "The area of the … is [box]", with its working after the box once answered. */
-  function panel(noteHTML) {
+  function panel(noteHTML, gap = 130) {
     const p = H('div', { class: 'panel' }, UI.layer);
     let top = 20, i = 0, note = null;
     if (noteHTML) { note = H('div', { class: 'note' }, p, G.math(noteHTML)); gsap.set(note, { opacity: 0 }); top = 66; }
     p.showNote = () => (note ? G.fromTo(note, { opacity: 0, x: 20 }, { opacity: 1, x: 0, duration: 0.4, ease: 'power3.out' }) : Promise.resolve());
     p.row = (labelHTML, dd) => {
-      const r = H('div', { class: 'prow', style: `top:${top + i * 130}px` }, p);
+      const r = H('div', { class: 'prow', style: `top:${top + i * gap}px` }, p);
       i++;
       const lbl = H('div', { class: 'lbl' }, r, labelHTML);
-      const d = UI.dropdown({ parent: r, x: 0, y: 46, w: 206, h: 54, ...dd });
+      const d = UI.dropdown({ parent: r, x: 0, y: 46, w: 206, h: 54, side: true, ...dd });
       const calc = H('div', { class: 'calc' }, r);
       // the answer becomes plain text: its working closes up to it ("64 cm² = 8 × 8")
       d.melted.then(({ right, dur }) => G.go(calc, { left: right + 14, duration: dur, ease: 'power2.inOut' }));
@@ -60,6 +87,9 @@
   /* Ask one question: Swifty asks it (`at`: beats on its words), then its row comes in and the
      box starts to glow. Resolves with the row once it is answered. */
   async function ask(c, p, key, at, labelHTML, dd) {
+    /* a wrong answer shows again what the question showed: the part and the lengths it needs
+       light up once more while the hint is said (unless the row brings its own clue) */
+    if (!dd.onWrong) dd = { ...dd, onWrong: () => at.forEach(([, fn]) => fn()) };
     await UI.say(key, 'top', { at });
     const row = p.row(labelHTML, dd);
     await c.wait(G.T.SHORT);
@@ -71,8 +101,9 @@
      unseen; as each number is said it flies from its own answer box to its own place in it and
      shows there as it lands, its sign with it. Nothing of the sum shows before it is said.
      sumRow(row, [a, op, b], [ca, cb]) -> { take(i, fromEl), landed() } */
-  const sumRow = (row, [a, op, b], [ca, cb]) => {
-    row.calc.innerHTML = `<span class="op">=</span> <b class="${ca}">${a}</b> <span class="op">${op}</span> <b class="${cb}">${b}</b>`;
+  const sumRow = (row, terms, cls) => {
+    let k = 0;
+    row.calc.innerHTML = '<span class="op">=</span> ' + terms.map((t, i) => (i % 2 ? `<span class="op">${t}</span>` : `<b class="${cls[k++]}">${t}</b>`)).join(' ');
     const bits = Array.from(row.calc.children);
     gsap.set(bits, { opacity: 0 });
     gsap.set(row.calc, { opacity: 1, x: 0 });
@@ -102,10 +133,10 @@
       const dims = [d8, d10, d6, dl8, d18];
       hideAll(...dims);
       await c.wait(G.T.SHORT);
-      await G.revealFig(f, 1.0);
+      await sayDrawing('findArea', f, 1.0);
       await c.wait(G.T.SHORT);
       await popAll(c, dims);
-      await UI.say('findArea', 'top', { at: [['composite shape', () => loose(G.outlineGlow(f))]] });
+      loose(G.outlineGlow(f));
       await c.wait(G.T.BEAT);
       await slideLeft(f);
       const p = panel();
@@ -155,12 +186,12 @@
       const dims = [rad, radL, dl8, d14, d15];
       hideAll(...dims);
       await c.wait(G.T.SHORT);
-      await G.revealFig(f, 1.0);
+      await sayDrawing('findArea', f, 1.0);
       await c.wait(G.T.SHORT);
       await B.drawMark(rad, 0.4); await B.pop(radL);
       await c.wait(G.T.SHORT);
       await popAll(c, [dl8, d14, d15]);
-      await UI.say('findArea', 'top', { at: [['composite shape', () => loose(G.outlineGlow(f))]] });
+      loose(G.outlineGlow(f));
       await c.wait(G.T.BEAT);
       await slideLeft(f);
       const p = panel('Use <b>π = 22/7</b>');
@@ -224,87 +255,63 @@
       const dims = [d6, d10, d8, d5, d16, d18, th];
       hideAll(...dims);
       await c.wait(G.T.SHORT);
-      await G.revealFig(f, 1.1);
+      await sayDrawing('findArea', f, 1.1);
       await c.wait(G.T.SHORT);
       await B.drawMark(th, 0.4);
       await popAll(c, [d6, d10, d8, d5, d16, d18]);
-      await UI.say('findArea', 'top', { at: [['composite shape', () => loose(G.outlineGlow(f))]] });
+      loose(G.outlineGlow(f));
       await c.wait(G.T.BEAT);
       await slideLeft(f);
-      const p = panel();
-      await c.wait(G.T.SHORT);
-      const r1 = p.row('The area of the <em class="c-cyan">shape</em> is', {
-        options: ['170 cm²', '200 cm²', '288 cm²'], answer: '170 cm²', hints: ['h3a', 'h3b'],
-        onWrong: (n) => {
-          if (n === 1) f.divs.forEach((d) => { gsap.set(d, { opacity: 1 }); loose(B.draw(d, 0.5)); });
-          if (n >= 2) Object.values(f.parts).forEach((pp) => loose(B.tint(pp, pp.own, 0.5)));
-        },
-      });
-      await c.wait(G.T.SHORT);
-      await r1.dd.activate();
-      await r1.dd.settled;
+      /* The triangle's base is the square's top side: 10 cm. It is shown (inside the square,
+         under the join) when the triangle is asked, beside the square's 10 cm side. */
+      const tb = f.dimH('tb', 0, 10, 10, 24, '10 cm', { ext: false });
+      hideAll(tb);
+      const p = panel(null, 112);
       await c.wait(G.T.SHORT);
 
-      /* why: "Triangle, 30. Square, 100. Rectangle, 40. Together, 170 square centimetres."
-         On "Triangle" the shape comes apart into its three parts; each part lights as it is named
-         and its area is written in it (with its working on the right) as the number is said; on
-         "Together" the parts come back together, and the shape glows on "170". */
+      /* One part at a time, as on the other screens: each part lights on its word, with the
+         lengths its area needs; once answered, its working is written beside the answer. */
       const { tri, sq, rc } = f.parts;
-      const L1 = f.inLabel('a_tri', tri, 5, 12, '30 cm²', 'area', { into: true });
-      const L2 = f.inLabel('a_sq', sq, 5, 5, '100 cm²', 'area', { into: true });
-      const L3 = f.inLabel('a_rc', rc, 13.4, 2.5, '40 cm²', 'area', { into: true });
-      hideAll(L1, L2, L3);
-      /* a part's working, in two steps: its name and how it is worked out come in as the part is
-         named, and "= its area" only when the number is said */
-      const work = (y, head, res) => {
-        const e = H('div', { class: 'work', style: `top:${y}px` }, UI.layer, G.math(head) + ' <span class="res" style="display:inline-block">= <b>' + res + '</b></span>');
-        const r = e.querySelector('.res');
-        gsap.set(e, { opacity: 0 });
-        gsap.set(r, { opacity: 0 });
-        return {
-          head: () => loose(G.fromTo(e, { opacity: 0, x: 16 }, { opacity: 1, x: 0, duration: 0.45, ease: 'power3.out' })),
-          res: () => loose(G.fromTo(r, { opacity: 0, x: -6 }, { opacity: 1, x: 0, duration: 0.35, ease: 'power3.out' })),
-        };
-      };
-      const wT = work(300, '<span class="k">Triangle</span><span class="c-sun">½ × 10 × 6</span>', '30 cm²');
-      const wS = work(386, '<span class="k">Square</span><span class="c-blue">10 × 10</span>', '100 cm²');
-      const wR = work(472, '<span class="k">Rectangle</span><span class="c-coral">8 × 5</span>', '40 cm²');
-      /* the shape comes apart before the working is said, one change after another: the lengths
-         step aside (they would not line up with the parts), the parts take their own colours,
-         then they move apart. The triangle is then lit on its word. */
-      const apart = async () => {
-        G.go(dims.map((d) => d.g), { opacity: 0, duration: 0.4 });
-        await G.splitColours(f);
-        G.Audio.sfx('split');
-        G.go(f.outlineEl, { opacity: 0, duration: 0.4 });
-        await Promise.all([
-          G.to(tri.g, { y: -24, duration: 0.8, ease: 'power3.out' }),
-          G.to(rc.g, { x: 26, duration: 0.8, ease: 'power3.out' }),
-        ]);
-      };
-      const together = () => {
-        loose(B.unfocus(f));
-        G.go([L1, L2, L3], { opacity: 0, duration: 0.3 });
-        G.go(tri.g, { y: 0, duration: 0.6, ease: 'power2.inOut' });
-        G.go(rc.g, { x: 0, duration: 0.6, ease: 'power2.inOut' });
-        G.go([tri.stroke, sq.stroke, rc.stroke], { opacity: 0, duration: 0.3, delay: 0.4 });
-      };
-      await apart();
-      await c.wait(G.T.SHORT);
+      const tick = (row, html) => { G.Audio.sfx('pop'); return loose(showCalc(row, html)); };
+      const r1 = await ask(c, p, 'qTri', [['triangle', () => {
+        loose(G.splitColours(f)); loose(B.focus(f, ['tri']));
+        only(dims, [d6, th, d10]); B.lit(d6); B.lit(d10);
+        gsap.set(tb.g, { opacity: 1 }); loose(B.pop(tb.g)); B.lit(tb, true, COL.gold);
+      }]], 'The area of the <em class="c-sun">triangle</em> is', { options: ['60 cm²', '30 cm²', '16 cm²'], answer: '30 cm²', hints: ['sumTri'] });
+      await tick(r1, '= <b>½ × 10 × 6</b>');
+      unlit(d6, d10, tb);
+      await c.wait(G.T.BEAT);
+
+      const r2 = await ask(c, p, 'qSquare', [['square', () => {
+        loose(B.focus(f, ['sq'])); only(dims, [d10]); G.go(tb.g, { opacity: 1, duration: 0.3 }); B.lit(d10); B.lit(tb);
+      }]], 'The area of the <em class="c-blue">square</em> is', { options: ['100 cm²', '40 cm²', '20 cm²'], answer: '100 cm²', hints: ['hSquare'] });
+      await tick(r2, '= <b>10 × 10</b>');
+      unlit(d10, tb);
+      G.go(tb.g, { opacity: 0, duration: 0.3 });
+      await c.wait(G.T.BEAT);
+
+      const r3 = await ask(c, p, 'qRect', [['rectangle', () => {
+        loose(B.focus(f, ['rc'])); only(dims, [d8, d5]); B.lit(d8); B.lit(d5);
+      }]], 'The area of the <em class="c-coral">rectangle</em> is', { options: ['26 cm²', '13 cm²', '40 cm²'], answer: '40 cm²', hints: ['hRect'] });
+      await tick(r3, '= <b>8 × 5</b>');
+      unlit(d8, d5);
+      await c.wait(G.T.BEAT);
+
+      /* the whole shape: "Triangle, 30. Square, 100. Rectangle, 40. Together, 170 square
+         centimeters." Each area flies down from its answer as it is said, with its part lit;
+         on "Together" the parts light as one, and on "170" the shape becomes one */
+      const r4 = await ask(c, p, 'qWhole', [['whole shape', () => { loose(B.unfocus(f)); only(dims); loose(G.outlineGlow(f)); }]],
+        'The area of the <em class="c-cyan">whole shape</em> is', { options: ['170 cm²', '200 cm²', '288 cm²'], answer: '170 cm²', skill: 'combine', hints: ['hAdd3', 'h3b'] });
+      const sum = sumRow(r4, ['30', '+', '100', '+', '40'], ['c-sun', 'c-blue', 'c-coral']);
       await UI.say('a3done', 'top', { at: [
-        ['Triangle', () => { loose(B.focus(f, ['tri'], 0.35)); wT.head(); }],
-        ['30', () => { B.pop(L1); wT.res(); }],
-        ['Square', () => { loose(B.focus(f, ['sq'], 0.35)); wS.head(); }],
-        ['100', () => { B.pop(L2); wS.res(); }],
-        ['Rectangle', () => { loose(B.focus(f, ['rc'], 0.35)); wR.head(); }],
-        ['40', () => { B.pop(L3); wR.res(); }],
-        ['Together', together],
-        ['170', () => {
-          G.Audio.sfx('fuse');
-          G.go(f.outlineEl, { opacity: 1, duration: 0.3 });
-          G.go(dims.map((d) => d.g), { opacity: 1, duration: 0.4 });
-          loose(G.outlineGlow(f));
-        }],
+        ['Triangle', () => loose(B.focus(f, ['tri'], 0.35))],
+        ['30', () => { sum.take(0, r1.box); glowPart(tri); }],
+        ['Square', () => loose(B.focus(f, ['sq'], 0.35))],
+        ['100', () => { sum.take(1, r2.box); glowPart(sq); }],
+        ['Rectangle', () => loose(B.focus(f, ['rc'], 0.35))],
+        ['40', () => { sum.take(2, r3.box); glowPart(rc); }],
+        ['Together', () => loose(B.unfocus(f))],
+        ['170', () => loose(sum.landed().then(() => fuse(f)))],
       ] });
       await c.wait(G.T.BEAT);
       await UI.next();
@@ -323,10 +330,10 @@
       hideAll(...dims);
       const { frame, lawn } = f.parts;
       await c.wait(G.T.SHORT);
-      await G.revealFig(f, 1.1);
+      await sayDrawing('findPath', f, 1.1);
       await c.wait(G.T.SHORT);
       await popAll(c, [d20, d14, pw, pwl, dIL, dIW]);
-      await UI.say('findPath', 'top', { at: [['path', () => glowPart(frame)]] });
+      glowPart(frame);
       await c.wait(G.T.BEAT);
       await slideLeft(f);
       const p = panel();
@@ -357,35 +364,24 @@
       unlit(dIL, dIW);
       await c.wait(G.T.BEAT);
 
-      /* "The smaller rectangle is the lawn. Take it away, to leave the path." */
-      const cx = f.X(10), cy = f.Y(7);
-      const liftOut = async () => {
-        G.Audio.sfx('lift');
-        G.go(lawn.stroke, { opacity: 1, duration: 0.3 });
-        G.go([dIL.g, dIW.g], { opacity: 0, duration: 0.3 });
-        await G.to(lawn.g, { y: -22, scale: 1.04, svgOrigin: `${cx} ${cy}`, duration: 0.5, ease: 'power2.out' });
-        await G.to(lawn.g, { y: -120, scale: 0.7, opacity: 0, duration: 0.8, ease: 'power2.in' });
-        G.go(dash, { opacity: 0, duration: 0.3 });
-      };
-      const jobs = [];
+      /* "The smaller rectangle is the lawn. Take it away, to leave the path." The learner takes
+         the lawn out (G.dragOut: pull it clear, or tap it); what is left is the path. */
       const left = [d20, d14, pw, pwl];   // the lawn's own lengths go with it
-      await UI.say('liftLawn', 'top', { at: [
+      const out = takeOut(lawn, 'Take the lawn out', () => { G.go([dIL.g, dIW.g], { opacity: 0, duration: 0.3 }); G.go(dash, { opacity: 0, duration: 0.3 }); });
+      await Promise.race([out.p, UI.say('liftLawn', 'top', { at: [
         ['lawn', () => {
           loose(B.unfocus(f));
           only(left);
           r2.lbl.innerHTML = 'The area of the <em class="c-purple">lawn</em> is';
           G.goFrom(r2.lbl, { opacity: 0.2 }, { opacity: 1, duration: 0.4 });
         }],
-        ['Take it away', () => jobs.push(loose(liftOut()))],
-        ['path', () => {
-          only(left);
-          G.go(f.outlineEl, { opacity: 1, duration: 0.3 });
-          G.go(frame.fill, { attr: { 'fill-opacity': 0.78 }, duration: 0.5 });
-          loose(G.outlineGlow(f, COL.gold));
-        }],
-      ] });
-      await Promise.all(jobs);
-      await c.wait(G.T.SHORT);
+        ['Take it away', out.ready],
+      ] })]);
+      await out.done();
+      only(left);
+      G.go(f.outlineEl, { opacity: 1, duration: 0.3 });
+      G.go(frame.fill, { attr: { 'fill-opacity': 0.78 }, duration: 0.5 });
+      await G.outlineGlow(f, COL.gold);
 
       /* the path */
       const r3 = await ask(c, p, 'qPath', [['path', () => glowPart(frame)]],
@@ -418,14 +414,14 @@
       const marks = [rO, rOl, rI, rIl, t4, t4l];
       hideAll(...marks);
       await c.wait(G.T.SHORT);
-      await G.revealFig(f, 1.2);
+      await sayDrawing('findRing', f, 1.2);
       await c.wait(G.T.SHORT);
       await B.drawMark(rO, 0.4); await B.pop(rOl);
       await c.wait(G.T.SHORT);
       await B.drawMark(rI, 0.4); await B.pop(rIl);
       await c.wait(G.T.SHORT);
       await popAll(c, [t4, t4l]);
-      await UI.say('findRing', 'top', { at: [['ring', () => glowPart(ring)]] });
+      glowPart(ring);
       await c.wait(G.T.BEAT);
       await slideLeft(f);
       const p = panel('Use <b>π = 3.14</b>');
@@ -454,27 +450,16 @@
       await sayCalc('w5small', r2, '= <b>3.14 × 10 × 10</b>', '3.14');
       await c.wait(G.T.BEAT);
 
-      /* "Take the small circle away, to leave the ring." */
-      const cx = f.X(0), cy = f.Y(0);
-      const liftOut = async () => {
-        G.Audio.sfx('lift');
-        G.go(disc.stroke, { opacity: 1, duration: 0.3 });
-        G.go([rI.g, rIl], { opacity: 0, duration: 0.3 });
-        await G.to(disc.g, { y: -22, scale: 1.04, svgOrigin: `${cx} ${cy}`, duration: 0.5, ease: 'power2.out' });
-        await G.to(disc.g, { y: -130, scale: 0.6, opacity: 0, duration: 0.8, ease: 'power2.in' });
-        G.go(dash, { opacity: 0, duration: 0.3 });
-      };
-      const jobs = [];
-      await UI.say('liftDisc', 'top', { at: [
-        ['Take', () => { loose(B.unfocus(f)); only([rO, rOl, t4, t4l]); jobs.push(loose(liftOut())); }],
-        ['ring', () => {
-          G.go(f.outlineEl, { opacity: 1, duration: 0.3 });
-          G.go(ring.fill, { attr: { 'fill-opacity': 0.78 }, duration: 0.5 });
-          loose(G.outlineGlow(f, COL.gold));
-        }],
-      ] });
-      await Promise.all(jobs);
-      await c.wait(G.T.SHORT);
+      /* "Take the small circle away, to leave the ring." The learner takes the small circle out
+         (pull it clear, or tap it); what is left is the ring. */
+      const out = takeOut(disc, 'Take the small circle out', () => { G.go([rI.g, rIl], { opacity: 0, duration: 0.3 }); G.go(dash, { opacity: 0, duration: 0.3 }); });
+      await Promise.race([out.p, UI.say('liftDisc', 'top', { at: [
+        ['Take', () => { loose(B.unfocus(f)); only([rO, rOl, t4, t4l]); out.ready(); }],
+      ] })]);
+      await out.done();
+      G.go(f.outlineEl, { opacity: 1, duration: 0.3 });
+      G.go(ring.fill, { attr: { 'fill-opacity': 0.78 }, duration: 0.5 });
+      await G.outlineGlow(f, COL.gold);
 
       /* the ring */
       const r3 = await ask(c, p, 'qRing', [['ring', () => glowPart(ring)]],
@@ -490,4 +475,7 @@
       await UI.next();
     },
   });
+
+  /* the answer panel, for the final challenge (js/scenes/cut.js) */
+  G.AreaKit = { panel, ask, showCalc, sayCalc, sumRow, glowPart, fuse };
 })();

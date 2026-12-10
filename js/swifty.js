@@ -302,11 +302,15 @@
     if (right) gsap.set(bubble, { width: Math.ceil(right + bubble.offsetWidth - txt.clientWidth + 1) });
   };
 
+  /* the first word is up as the bubble opens or resizes: it is about to be said, so the bubble
+     is never seen empty even when the clip is a moment late (the rest light as they are said) */
+  const firstUp = () => { const w = txt.querySelector('.w'); if (w) gsap.set(w, { opacity: 1, y: 0, scale: 1 }); };
   /* put a line in the bubble, words hidden; opens the bubble or resizes it to the new line */
   async function setLine(text) {
     if (!open) {
       txt.innerHTML = wordsHtml(text);
       gsap.set(txt.querySelectorAll('.w'), G.UI.WAIT);
+      firstUp();
       fit();
       open = true;
       G.Audio.sfx('pop');
@@ -321,6 +325,7 @@
     const w0 = bubble.offsetWidth, h0 = bubble.offsetHeight;
     txt.innerHTML = wordsHtml(text);
     gsap.set(txt.querySelectorAll('.w'), G.UI.WAIT);
+    firstUp();
     fit();
     const w1 = bubble.offsetWidth, h1 = bubble.offsetHeight;
     // height grows upwards: the bubble hangs from its bottom edge, where the tail is

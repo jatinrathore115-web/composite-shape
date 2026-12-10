@@ -253,6 +253,94 @@
     amp = Math.min(amp, 6);
     return G.go(el, { keyframes: { x: [0, -amp, amp * 0.8, -amp * 0.5, amp * 0.25, 0] }, duration: 0.4, ease: 'none' });
   };
+  /* ---------- Take a shape out (drag it away) ----------
+     The learner takes the removed shape out themselves: it follows the finger and, once pulled
+     clear (dist world px), lets go and flies off. Let go too soon and it springs back home.
+     A tap, Enter or Space takes it out too (for a keyboard, a switch or an unsteady hand).
+     The idle hand shows the pull. Resolves once it is gone.
+     o: { stroke (rim lit while held), label (aria), dist, dx, dy (fly-off direction), onShort (let
+     go too soon), onLift (taken: as it starts to fly off), hintNow (the hand shows it soon) } */
+  G.dragOut = (g, o = {}) => {
+    const dist = o.dist || 110, dir = { x: o.dx ?? 0.55, y: o.dy ?? -1 };
+    const n = Math.hypot(dir.x, dir.y); dir.x /= n; dir.y /= n;
+    const rim = (v) => { if (o.stroke) gsap.to(o.stroke, { opacity: v ? 1 : 0, duration: 0.2, overwrite: 'auto' }); };
+    const hint = () => {
+      const r = G.rectOf(g), x = r.x + r.w / 2, y = r.y + r.h / 2;
+      G.Hand.drag(x, y, x + dir.x * 170, y + dir.y * 170);
+    };
+    g.classList.add('drag-target', 'take-out');
+    g.setAttribute('tabindex', '0');
+    g.setAttribute('role', 'button');
+    g.setAttribute('aria-label', o.label || 'Take this shape out');
+    let done = false, finish;
+    const away = async () => {
+      const x0 = gsap.getProperty(g, 'x'), y0 = gsap.getProperty(g, 'y');
+      G.Audio.sfx('lift');
+      await G.to(g, { x: x0 + dir.x * 190, y: y0 + dir.y * 190, scale: 0.6, opacity: 0, transformOrigin: '50% 50%', duration: 0.7, ease: 'power2.in' });
+    };
+    const p = new Promise((resolve) => {
+      let s0 = null, b0, moved = 0, armed = false;
+      const off = () => {
+        g.removeEventListener('pointerdown', down);
+        g.removeEventListener('keydown', key);
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
+        g.classList.remove('drag-target', 'take-out');
+        g.removeAttribute('tabindex');
+        g.removeAttribute('role');
+      };
+      finish = () => {
+        if (done) return;
+        done = true;
+        off();
+        G.Idle.disarm();
+        if (o.onLift) o.onLift();
+        resolve(away());
+      };
+      const down = (e) => {
+        if (done || (G.Pause && G.Pause.on)) return;
+        e.preventDefault();
+        G.Audio.init();
+        s0 = G.toWorld(e.clientX, e.clientY);
+        b0 = { x: gsap.getProperty(g, 'x'), y: gsap.getProperty(g, 'y') };
+        moved = 0; armed = false;
+        gsap.killTweensOf(g, 'x,y');
+        rim(true);
+        G.Audio.sfx('pick');
+        window.addEventListener('pointermove', move);
+        window.addEventListener('pointerup', up);
+        window.addEventListener('pointercancel', up);
+      };
+      const move = (e) => {
+        if (!s0) return;
+        const q = G.toWorld(e.clientX, e.clientY), dx = q.x - s0.x, dy = q.y - s0.y;
+        moved = Math.hypot(dx, dy);
+        gsap.set(g, { x: b0.x + dx, y: b0.y + dy });
+        if (!armed && moved >= dist) { armed = true; G.Audio.sfx('pop'); }
+      };
+      const up = () => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
+        if (!s0) return;
+        s0 = null;
+        if (moved >= dist || moved < 6) { finish(); return; }   // pulled clear, or a tap
+        rim(false);
+        gsap.to(g, { x: b0.x, y: b0.y, duration: 0.45, ease: 'back.out(2)' });
+        if (o.onShort) o.onShort();
+      };
+      const key = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); finish(); } };
+      g.addEventListener('pointerdown', down);
+      g.addEventListener('keydown', key);
+      Flow.onEnd(off);
+      G.Idle.arm(hint, o.hintNow ? 1200 : 5000);
+      if (G.auto) setTimeout(() => finish(), 1200);
+    });
+    const r = Flow.guard(p);
+    r.show = hint;
+    return r;
+  };
   G.pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   G.seeded = (seed) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 })();

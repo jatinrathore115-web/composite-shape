@@ -19,14 +19,14 @@
   /* ================= Portal energy (progress by skill) ================= */
   const SKILLS = [
     { id: 'parts', name: 'Identify the parts', total: 3 },
-    { id: 'lengths', name: 'Find the missing lengths', total: 10 },
-    { id: 'areas', name: 'Work out the areas of the parts', total: 12 },
+    { id: 'lengths', name: 'Find the missing lengths', total: 11 },
+    { id: 'areas', name: 'Work out the areas of the parts', total: 17 },
     { id: 'combine', name: 'Add or subtract the areas', total: 6 },
     { id: 'explain', name: 'Explain the method', total: 1 },
   ];
   // the skill an answer box practises, by screen (a box can say its own: o.skill)
   const SCENE_SKILL = { len1: 'lengths', len2: 'lengths', len3: 'lengths', len4: 'lengths', len5: 'lengths',
-    area1: 'areas', area2: 'areas', area3: 'combine', area4: 'areas', area5: 'areas', twoWays: 'areas', final: 'combine' };
+    area1: 'areas', area2: 'areas', area3: 'areas', area4: 'areas', area5: 'areas', twoWays: 'areas', final: 'areas' };
   const done = new Map();     // answer key -> { skill, supported }
   const viewed = new Set();   // screens opened (shown on the last screen, never counted as skill)
 

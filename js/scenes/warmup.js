@@ -257,6 +257,11 @@
         await B.draw(w.f.outlineEl, 0.75);
         await Promise.all([B.pour(w.p, 0.5), grow]);
 
+        /* an observation screen: nothing to tap. The shape's outline glows once (softly, in its
+           own colour) and settles, then Swifty introduces it */
+        await w.to({ glow: 0.85 }, 0.35, 'power1.out');
+        await w.to({ glow: 0.5 }, 0.45, 'power1.inOut');
+
         /* the line: the name on its word, each mark on its word */
         const jobs = [];
         let named = false;
@@ -316,14 +321,9 @@
       const nod = (els) => G.go(els, { scale: RM ? 1 : 1.06, duration: 0.22, yoyo: true, repeat: 1, stagger: 0.08, ease: 'power2.out' });
       await UI.say('recalled', 'top', { at: [['name', () => nod(row.map((w) => w.name))], ['area', () => nod(row.map((w) => w.card))]] });
 
-      /* on to the next screen: Next pulses softly */
-      const navNext = G.$('#navNext');
-      navNext.classList.add('hint');
-      const unhint = () => navNext.classList.remove('hint');
-      navNext.addEventListener('click', unhint, { once: true });
-      G.Flow.onEnd(unhint);
+      /* on to the next screen: the one Continue button (the top bar's Next is not hinted as
+         well, so there is one clear way on) */
       await UI.next();
-      unhint();
     },
   });
 

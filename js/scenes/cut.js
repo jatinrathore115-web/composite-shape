@@ -60,14 +60,16 @@
       const u = 28, ox = 640 - 7.5 * u, oy = 560;
       const f = G.buildFig(c.board, 'LCUT', { u, ox, oy, hidden: true });
       const d6t = f.dimH('t6', 9, 15, 12, -32, '6 cm'), d6l = f.dimV('l6', 0, 6, 0, -38, '6 cm'), d15 = f.dimH('b15', 0, 15, 0, 38, '15 cm');
-      [d6t, d6l, d15].forEach((d) => gsap.set(d.g, { opacity: 0 }));
+      // the total height: with it the top block is 12 − 6 = 6 cm tall, so "a square" can be checked
+      const d12 = f.dimV('r12', 0, 12, 15, 38, '12 cm');
+      [d6t, d6l, d15, d12].forEach((d) => gsap.set(d.g, { opacity: 0 }));
       /* "Look at this composite shape": it is drawn from "this"; then its lengths, one by one */
       await c.wait(G.T.SHORT);
       let drawn = Promise.resolve();
       await UI.say('lookShape', 'top', { at: [['this', () => { drawn = loose(G.revealFig(f, 1.1)); }]] });
       await drawn;
       await c.wait(G.T.SHORT);
-      await popAll(c, [d6t, d6l, d15]);
+      await popAll(c, [d6t, d6l, d15, d12]);
 
       /* glowing points (they come in on "glowing points") */
       const PTS = { corner: [9, 6], right: [15, 6], bottom: [9, 0] };
@@ -197,6 +199,7 @@
         G.Audio.sfx('split');
         /* a piece's own length mark moves out with it */
         const marks = (pc) => (pc.id === 'sq' ? [d6t.g] : pc.id === 'r1' ? [d6l.g] : []);
+        G.go(d12.g, { opacity: 0, duration: 0.3 });   // the whole height spans both pieces: it rests while they are apart
         await Promise.all(pieces.map(({ pc, p }) => Promise.all([
           G.to([p.g, ...marks(pc)], { x: pc.move[0], y: pc.move[1], duration: 0.7, ease: 'power3.out' }),
           B.tint(p, pc.color, 0.6),
@@ -217,6 +220,7 @@
         G.Audio.sfx('fuse');
         gsap.set([f.parts.whole.g, f.outlineEl], { opacity: 1 });
         pf.g.remove(); cut.remove();
+        G.go(d12.g, { opacity: 1, duration: 0.3 });
         await G.to(gPts, { opacity: 1, duration: 0.3 });
       };
 
@@ -542,90 +546,94 @@
       gsap.set(d14.g, { opacity: 1 }); await B.pop(d14.g);
       await c.wait(G.T.BEAT);
 
+      /* The final challenge is solved the way every area screen was, one step at a time in the
+         answer panel: first the radius (it is not given: the top side is the diameter, and the
+         top of a parallelogram is as long as its base), then each part's area, then the whole. */
+      const K = G.AreaKit;
+      const p = K.panel('Use <b>π = 22/7</b>', 106);
+      const topL = f.inLabel('topL', semi, 11, 11.5, '14 cm', 'word-gold', { into: true });
+      const rad = f.radius('rad', 11, 10, 7, 0, COL.gold, { parent: semi.g });
+      const rl = f.inLabel('rl', semi, 14.6, 11.1, '7 cm', 'word-gold', { into: true });
+      gsap.set([topL, rad.g, rl], { opacity: 0 });
+
       /* "The top of the parallelogram is the diameter of the semicircle. Use pi = 22/7": the top
          edge is traced on "top", it lights again on "diameter", the semicircle glows on
          "semicircle", and the note comes in on "Use" */
-      const note = H('div', { class: 'work', style: 'top:196px;font:600 21px Inter,sans-serif;color:#A9C4E4' }, UI.layer, G.math('Use <b style="color:#FFBE45">π = 22/7</b>'));
-      gsap.set(note, { opacity: 0 });
       await UI.say('finalNote', 'top', { at: [
         ['top', () => { gsap.set(top, { opacity: 1 }); loose(B.draw(top, 0.6)); }],
         ['diameter', () => G.goFrom(top, { opacity: 1 }, { opacity: 0.35, duration: 0.25, yoyo: true, repeat: 1 })],
         ['semicircle', () => glowPart(semi)],
-        ['Use', () => G.goFrom(note, { opacity: 0, x: 16 }, { opacity: 1, x: 0, duration: 0.4, ease: 'power3.out' })],
+        ['Use', () => loose(p.showNote())],
       ] });
       await c.wait(G.T.SHORT);
-      const ask = H('div', { class: 'work', style: 'top:252px;font:500 26px Inter,sans-serif' }, UI.layer, 'The area of the shape is');
-      await G.fromTo(ask, { opacity: 0, x: 16 }, { opacity: 1, x: 0, duration: 0.4, ease: 'power3.out' });
-      const ch = UI.bigChoices({ x: 800, y: 310, options: ['294 cm²', '217 cm²', '147 cm²'], answer: '217 cm²', hints: ['hFinal1', 'hFinal2'],
-        onWrong: (n) => {
-          if (n === 1) f.divs.forEach((d) => { gsap.set(d, { opacity: 1 }); loose(B.draw(d, 0.5)); });
-          if (n >= 2) Object.values(f.parts).forEach((p) => loose(B.tint(p, p.own, 0.5)));
-        } });
-      await ch.result;
-      G.Audio.sfx('success');
-      await UI.say('excellent', 'top');
-
-      /* the working: the semicircle lifts off, then each part is worked out as it is said */
-      G.go([...ch.btns, ask], { opacity: 0, duration: 0.35 });
-      G.go(top, { opacity: 0, duration: 0.3 });
-      await G.splitColours(f);
-      gsap.to(f.outlineEl, { opacity: 0, duration: 0.3 });
-      gsap.to([semi.stroke, par.stroke], { opacity: 1, duration: 0.3 });
-      G.Audio.sfx('split');
-      await G.to(semi.g, { y: -28, duration: 0.7, ease: 'power3.out' });
+      /* "Opposite sides of a parallelogram are equal, so the top is also 14 cm": the base lights
+         on "Opposite sides", and on "14" its length is carried up onto the top */
+      await UI.say('parTop', 'top', { at: [
+        ['Opposite sides', () => { B.lit(d14); G.goFrom(top, { opacity: 0.35 }, { opacity: 1, duration: 0.3 }); }],
+        ['14', () => {
+          const r = G.rectOf(topL);
+          loose(UI.fly(d14.label, '14 cm', { x: r.x + r.w / 2, y: r.y + r.h / 2 }, '',
+            () => { gsap.set(topL, { opacity: 1 }); loose(B.pop(topL)); }));
+        }],
+      ] });
+      B.lit(d14, false);
       await c.wait(G.T.SHORT);
 
-      /* "Parallelogram. 14 × 10 = 140 cm²": the base is traced on "14", the height swells on
-         "times 10" */
-      const base = f.edge('base', [[0, 0], [14, 0]], COL.cyanH, 6);
-      const w1 = spoken('work', 'top:290px', ['Parallelogram', 'Parallelogram', () => loose(B.focus(f, ['par'], 0.3))], [
-        ['<span class="c-blue">14</span>', '14', () => { gsap.set(base, { opacity: 1 }); loose(B.draw(base, 0.5)); }],
-        ['<span class="c-blue">&nbsp;×&nbsp;10</span>', 'times 10', () => loose(B.pulse(hl, 1))],
-        ['&nbsp;=&nbsp;', 'equals'],
-        ['<b>140 cm²</b>', '140'],
-      ]);
-      await UI.say('finalPar', 'top', { at: w1.at });
-      await c.wait(G.T.BEAT);
-
-      /* "Semicircle. ½ × 22/7 × 7 × 7 = 77 cm²": its radius (half the 14 cm top) is drawn on
-         the first "times 7" */
-      const rad = f.radius('rad', 11, 10, 7, 0, COL.gold, { parent: semi.g });
-      const rl = f.inLabel('rl', semi, 14.5, 11.1, '7 cm', 'word-gold', { into: true });
-      gsap.set([rad.g, rl], { opacity: 0 });
-      const w2 = spoken('work', 'top:380px', ['Semicircle', 'Semicircle', () => {
+      /* 1. the radius: half the 14 cm top */
+      const r0 = await K.ask(c, p, 'qRadius', [['radius', () => {
+        G.go(top, { opacity: 0, duration: 0.3 });
+        G.go(topL, { opacity: 0.6, duration: 0.3 });
+        gsap.set(rad.g, { opacity: 1 }); loose(B.drawMark(rad, 0.5));
         loose(B.focus(f, ['semi'], 0.3));
-        G.go(base, { opacity: 0, duration: 0.3 });
-        G.go([h.g, hl], { opacity: 0.3, duration: 0.3 });     // the parallelogram's height rests
-      }], [
-        ['<span class="c-mint">½</span>', 'Half'],
-        ['<span class="c-mint">&nbsp;×&nbsp;22/7</span>', 'times 22'],
-        ['<span class="c-mint">&nbsp;×&nbsp;7</span>', 'times 7', () => { loose(B.drawMark(rad, 0.5).then(() => B.pop(rl))); }],
-        ['<span class="c-mint">&nbsp;×&nbsp;7</span>', 'times 7'],
-        ['&nbsp;=&nbsp;', 'equals'],
-        ['<b>77 cm²</b>', '77'],
-      ]);
-      await UI.say('finalSemi', 'top', { at: w2.at });
+      }]], 'The <em class="c-mint">radius</em> is', { options: ['14 cm', '7 cm', '10 cm'], answer: '7 cm', skill: 'lengths', hints: ['hl2a'] });
+      gsap.set(rl, { opacity: 1 }); loose(B.pop(rl));
+      G.go(topL, { opacity: 0, duration: 0.35 });   // the half is found: the whole 14 cm steps back
+      G.Audio.sfx('pop');
+      await K.showCalc(r0, '= <b>14 ÷ 2</b>');
+      loose(B.unfocus(f));
       await c.wait(G.T.BEAT);
 
-      /* "140 + 77 = 217 cm²": the semicircle settles back on "140", the shape glows on "217" */
-      const settle = async () => {
+      /* 2. the parallelogram: base × height */
+      const r1 = await K.ask(c, p, 'qPar', [['parallelogram', () => {
+        loose(G.splitColours(f)); loose(B.focus(f, ['par'], 0.3));
+        B.lit(d14); loose(B.pulse(hl, 1));
+        G.go([rad.g, rl], { opacity: 0.25, duration: 0.3 });
+      }]], 'The area of the <em class="c-blue">parallelogram</em> is', { options: ['70 cm²', '140 cm²', '24 cm²'], answer: '140 cm²', hints: ['sumPar'] });
+      await K.sayCalc('finalPar', r1, '= <b>14 × 10</b>', '14');
+      B.lit(d14, false);
+      await c.wait(G.T.BEAT);
+
+      /* 3. the semicircle: half a circle of radius 7 cm */
+      const r2 = await K.ask(c, p, 'qSemi', [['semicircle', () => {
+        loose(B.focus(f, ['semi'], 0.3));
+        G.go([rad.g, rl], { opacity: 1, duration: 0.3 });
+        G.go([h.g, hl], { opacity: 0.3, duration: 0.3 });     // the parallelogram's height rests
+        G.go(rl, { scale: 1.15, transformOrigin: '50% 50%', duration: 0.3, yoyo: true, repeat: 1 });
+      }]], 'The area of the <em class="c-mint">semicircle</em> is', { options: ['77 cm²', '154 cm²', '22 cm²'], answer: '77 cm²', hints: ['hSemi'] });
+      await K.sayCalc('finalSemi', r2, '= <b>½ × 22/7 × 7 × 7</b>', 'Half');
+      await c.wait(G.T.BEAT);
+
+      /* 4. the whole shape: "140 + 77 = 217 cm²", each area flying down from its answer; on
+         "217" the semicircle settles onto the parallelogram and the shape becomes one */
+      const r3 = await K.ask(c, p, 'qWhole', [['whole shape', () => {
         loose(B.unfocus(f));
-        G.go([rad.g, rl], { opacity: 0, duration: 0.3 });
         G.go([h.g, hl], { opacity: 1, duration: 0.3 });
-        await G.to(semi.g, { y: 0, duration: 0.6, ease: 'power2.inOut' });
-        G.Audio.sfx('fuse');
-        gsap.to([semi.stroke, par.stroke], { opacity: 0, duration: 0.3 });
-        gsap.to(f.outlineEl, { opacity: 1, duration: 0.3 });
-        f.divs.forEach((d) => G.go(d, { opacity: 0, duration: 0.4 }));
+        G.go([rad.g, rl], { opacity: 0, duration: 0.3 });
+        loose(G.outlineGlow(f));
+      }]], 'The area of the <em class="c-cyan">whole shape</em> is', { options: ['294 cm²', '217 cm²', '147 cm²'], answer: '217 cm²', skill: 'combine', hints: ['hFinal1', 'hFinal2'] });
+      const sum = K.sumRow(r3, ['140', '+', '77'], ['c-blue', 'c-mint']);
+      const combine = async () => {
+        await sum.landed();
+        await G.to(semi.g, { y: -14, duration: 0.3, ease: 'power2.out' });
+        await G.to(semi.g, { y: 0, duration: 0.35, ease: 'back.out(2)' });
+        K.fuse(f);
+        G.Audio.sfx('success');
       };
-      const w3 = spoken('work', 'top:478px', ['Total', null], [
-        ['140', '140', () => loose(settle())],
-        ['&nbsp;+&nbsp;', 'plus'],
-        ['77', '77'],
-        ['&nbsp;=&nbsp;', 'equals'],
-        ['<b class="c-ok">217 cm²</b>', '217', () => loose(G.outlineGlow(f))],
-      ]);
-      await UI.say('finalTotal', 'top', { at: w3.at });
+      await UI.say('finalTotal', 'top', { at: [
+        ['140', () => { sum.take(0, r1.box); glowPart(par); }],
+        ['77', () => { sum.take(1, r2.box); glowPart(semi); }],
+        ['217', () => loose(combine())],
+      ] });
       await c.wait(G.T.BEAT);
       await UI.next('Finish');
     },
@@ -641,7 +649,10 @@
       S('ellipse', { cx: 640, cy: 478, rx: 200, ry: 36, fill: 'none', stroke: '#46DCFF', 'stroke-width': 2, opacity: 0.7 }, plat);
       S('ellipse', { cx: 640, cy: 478, rx: 150, ry: 26, fill: 'none', stroke: '#46DCFF', 'stroke-width': 1.2, opacity: 0.4 }, plat);
       S('ellipse', { cx: 640, cy: 486, rx: 236, ry: 50, fill: 'none', stroke: '#7952E8', 'stroke-width': 1.5, opacity: 0.45 }, plat);
-      const f = G.buildFig(c.board, 'HOUSE', { u: 9, ox: 640 - 9 * 9, oy: 430, unified: false, hidden: true });
+      const f = G.buildFig(c.board, 'HOUSE', { u: 9, ox: 540, oy: 430, unified: false, hidden: true });
+      /* "Subtract" has its picture too: a small garden path beside the house, whose lawn is taken
+         out as the word is said (the same move the learner made on the remove, path and ring screens) */
+      const fp = G.buildFig(c.board, 'PATH', { u: 5.5, ox: 750, oy: 430, hidden: true });
       const hd = H('div', { class: 'complete-h' }, UI.layer, 'Fusion Complete!');
       const sb = H('div', { class: 'complete-s' }, UI.layer, 'You can now find the area of composite shapes.');
       const tk = H('div', { class: 'takeaways' }, UI.layer,
@@ -667,12 +678,18 @@
       const showIn = (el) => () => G.goFrom(el, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power3.out' });
       const light = (el) => () => tks.forEach((t) => t.classList.toggle('lit', t === el));
       const joins = () => f.divs.forEach((d) => { gsap.set(d, { opacity: 1 }); loose(B.draw(d, 0.6)); });
+      const takeAway = async () => {
+        await G.revealFig(fp, 0.6);
+        G.Audio.sfx('lift');
+        await G.to(fp.parts.lawn.g, { y: -46, opacity: 0, duration: 0.8, ease: 'power2.in' });
+        loose(G.outlineGlow(fp, COL.gold));
+      };
       await c.wait(400);
       await UI.say('complete', 'voice', { at: [['You', showIn(sb)]] });
       await c.wait(G.T.SHORT);
       await UI.say('takeaway', 'voice', { at: [
         ['Add', () => { showIn(tks[0])(); light(tks[0])(); joins(); }],
-        ['Subtract', () => { showIn(tks[1])(); light(tks[1])(); }],
+        ['Subtract', () => { showIn(tks[1])(); light(tks[1])(); loose(takeAway()); }],
       ] });
       await c.wait(G.T.BEAT);
       tks.forEach((t) => t.classList.remove('lit'));

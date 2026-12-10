@@ -65,6 +65,13 @@
   const waiting = (d) => d.blank && d.flush && +gsap.getProperty(d.label, 'opacity') > 0;
   const only = (all, keep) => all.forEach((d) => G.go(d.g || d, { opacity: !keep || keep.includes(d) ? 1 : waiting(d) ? 0 : 0.28, duration: 0.4 }));
   /* trace an edge or a dotted line */
+  /* a new figure is drawn as Swifty says "Look at this composite shape" (from "this"), so the
+     screen does not open in silence; its lengths come in after it */
+  async function lookDrawing(f, dur) {
+    let drawn = Promise.resolve();
+    await UI.say('lookShape', 'top', { at: [['this', () => { drawn = loose(G.revealFig(f, dur)); }]] });
+    await drawn;
+  }
   const trace = (el, dur = 0.5) => { gsap.set(el, { opacity: 1 }); return loose(B.draw(el, dur)); };
   /* draw the eye to an answer box or a label */
   const nod = (el, s = 1.1) => G.goFrom(el, { scale: 1 }, { scale: s, duration: 0.22, yoyo: true, repeat: 1, ease: 'power2.out', transformOrigin: '50% 50%' });
@@ -395,7 +402,7 @@
       hide(...ticks, ...parts, ...caps);
 
       await c.wait(G.T.SHORT);
-      await G.revealFig(f, 1.1);
+      await lookDrawing(f, 1.1);
       await c.wait(G.T.SHORT);
       await popDims(c, [d16, d10, d8]);
       let blanks = Promise.resolve();
@@ -518,29 +525,20 @@
       await Promise.all([B.pour(frame), B.pour(inner)]);
       await c.wait(G.T.BEAT);
 
-      /* "A composite shape can also be made by removing one shape from another": the shape to
-         take out is marked on "removing", lifts out on "one shape", and what is left lights on
-         "another" */
-      const cx = POX + 10 * PU, cy = POY - 7 * PU;
-      const liftOut = async () => {
-        G.Audio.sfx('lift');
-        G.go(inner.stroke, { opacity: 1, duration: 0.3 });
-        await G.to(inner.g, { y: -26, scale: 1.04, svgOrigin: `${cx} ${cy}`, duration: 0.5, ease: 'power2.out' });
-        // the hole's rim fades in as the dashed edge fades out (no one-frame swap)
-        G.go(hole, { opacity: 1, duration: 0.3 });
-        G.go(dash, { opacity: 0, duration: 0.3 });
-        await G.to(inner.g, { y: -160, x: 160, scale: 0.6, opacity: 0, duration: 0.8, ease: 'power2.in' });
-      };
-      const jobs = [];
-      await UI.say('defRemove', 'strip', {
-        html: 'A <em>composite shape</em> can also be made by removing one shape from another.',
-        at: [
-          ['removing', () => jobs.push(trace(dash, 0.45))],
-          ['one shape', () => jobs.push(loose(liftOut()))],
-          ['another', () => G.go(frame.stroke, { opacity: 1, duration: 0.35, yoyo: true, repeat: 1 })],
-        ],
-      });
-      await Promise.all(jobs);
+      /* The learner makes this composite shape, as they made the joined one (compose): "Take
+         the inner rectangle out." Its edge is dashed in on "inner rectangle", then it can be
+         pulled out (or tapped). The hole's rim fades in as it goes, the dashed edge fades out. */
+      let taken = false;
+      const out = G.dragOut(inner.g, { stroke: inner.stroke, label: 'Take the inner rectangle out', dist: 120, dx: 0.6, dy: -1,
+        onShort: () => UI.feedback && UI.feedback('pullFurther'),
+        onLift: () => { taken = true; G.go(hole, { opacity: 1, duration: 0.3 }); G.go(dash, { opacity: 0, duration: 0.3 }); } });
+      await Promise.race([out, UI.say('pullOut', 'top', { at: [['inner rectangle', () => {
+        loose(trace(dash, 0.45));
+        G.go(inner.stroke, { opacity: 1, duration: 0.3, yoyo: true, repeat: 1 });
+      }]] })]);
+      if (!taken) out.show();
+      await out;
+      G.Hand.hide();
       await c.wait(G.T.SHORT);
       /* "This is also a composite shape": its outline glows on "composite" */
       await UI.say('alsoComposite', 'top', { at: [['composite', () => {
@@ -548,6 +546,15 @@
         loose(G.outlineGlow({ outlineEl: outer, gTop: f.gTop }));
       }]] });
       await c.wait(G.T.SHORT);
+      /* "A composite shape can also be made by removing one shape from another": the hole's
+         rim lights on "removing", and what is left lights on "another" */
+      await UI.say('defRemove', 'strip', {
+        html: 'A <em>composite shape</em> can also be made by removing one shape from another.',
+        at: [
+          ['removing', () => G.goFrom(hole, { opacity: 0.3 }, { opacity: 1, duration: 0.35, yoyo: true, repeat: 1 })],
+          ['another', () => G.go(frame.stroke, { opacity: 1, duration: 0.35, yoyo: true, repeat: 1 })],
+        ],
+      });
       await UI.next();
     },
   });
@@ -646,7 +653,7 @@
       const diam = f.edge('diam', [[-14, 0], [14, 0]], COL.gold, 5);
 
       await c.wait(G.T.SHORT);
-      await G.revealFig(f, 1.2);
+      await lookDrawing(f, 1.2);
       await c.wait(G.T.SHORT);
       await popDims(c, [d28]);
       gsap.set([t4.g, t4l], { opacity: 1 });

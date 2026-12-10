@@ -448,6 +448,12 @@ const QUESTIONS = [
     mis: { 'perimeter 2(l + b)': 2 * (D.SEMI.w + D.SEMI.rectH), 'l + b': D.SEMI.w + D.SEMI.rectH } },
   { s: '12 area2', f: 'js/scenes/areas.js', q: 'whole shape', pi: '22/7', opts: ['266 cm²', '210 cm²', '189 cm²'], ans: '189 cm²', unit: 'cm²', v: A.SEMI.semi(P227).add(A.SEMI.rc), work: '77 + 112',
     mis: { 'whole circle + rectangle (154 + 112)': P227.mul(49).add(A.SEMI.rc), 'bounding rectangle 14 × 15': D.SEMI.w * 15 } },
+  { s: '13 area3', f: 'js/scenes/areas.js', q: 'triangle', opts: ['60 cm²', '30 cm²', '16 cm²'], ans: '30 cm²', unit: 'cm²', v: A.HOUSE.tri, work: '½ × 10 × 6',
+    mis: { 'base × height without ½': A.HOUSE.tri.mul(2), 'base + height': D.HOUSE.triB + D.HOUSE.triH } },
+  { s: '13 area3', f: 'js/scenes/areas.js', q: 'square', opts: ['100 cm²', '40 cm²', '20 cm²'], ans: '100 cm²', unit: 'cm²', v: A.HOUSE.sq, work: '10 × 10',
+    mis: { 'perimeter 4 × side': 4 * D.HOUSE.sq, 'side + side': 2 * D.HOUSE.sq } },
+  { s: '13 area3', f: 'js/scenes/areas.js', q: 'rectangle', opts: ['26 cm²', '13 cm²', '40 cm²'], ans: '40 cm²', unit: 'cm²', v: A.HOUSE.rc, work: '8 × 5',
+    mis: { 'perimeter 2(l + b)': 2 * (D.HOUSE.rcL + D.HOUSE.rcB), 'l + b': D.HOUSE.rcL + D.HOUSE.rcB } },
   { s: '13 area3', f: 'js/scenes/areas.js', q: 'whole shape (triangle + square + rectangle)', opts: ['170 cm²', '200 cm²', '288 cm²'], ans: '170 cm²', unit: 'cm²', v: A.HOUSE.tri.add(A.HOUSE.sq).add(A.HOUSE.rc), work: '½ × 10 × 6 + 10 × 10 + 8 × 5',
     mis: { 'triangle without ½ (60 + 100 + 40)': A.HOUSE.tri.mul(2).add(A.HOUSE.sq).add(A.HOUSE.rc), 'bounding rectangle 18 × 16': D.HOUSE.bottom * D.HOUSE.total } },
   { s: '14 area4', f: 'js/scenes/areas.js', q: 'big rectangle', opts: ['68 m²', '34 m²', '280 m²'], ans: '280 m²', unit: 'm²', v: A.PATH.big, work: '20 × 14',
@@ -471,13 +477,20 @@ const QUESTIONS = [
     mis: { 'perimeter 2(l + b)': 2 * (9 + 6), 'l + b': 9 + 6 } },
   { s: '17 twoWays', f: 'js/scenes/cut.js', q: 'cut down: rectangle 2', opts: ['72 cm²', '36 cm²', '18 cm²'], ans: '72 cm²', unit: 'cm²', v: Q.of(CUTS.v[1].w * CUTS.v[1].h), work: '6 × 12',
     mis: { 'perimeter 2(l + b)': 2 * (6 + 12), 'l + b': 6 + 12 } },
+  { s: '18 final', f: 'js/scenes/cut.js', q: 'radius of the semicircle (half the 14 cm top)', opts: ['14 cm', '7 cm', '10 cm'], ans: '7 cm', unit: 'cm', v: Q.of(D.FINAL.r), work: '14 ÷ 2',
+    mis: { 'diameter used as radius': D.FINAL.top, 'the parallelogram height': D.FINAL.h } },
+  { s: '18 final', f: 'js/scenes/cut.js', q: 'parallelogram', opts: ['70 cm²', '140 cm²', '24 cm²'], ans: '140 cm²', unit: 'cm²', v: A.FINAL.par, work: '14 × 10',
+    mis: { 'parallelogram as ½ × b × h': A.FINAL.par.mul(HALF), 'base + height': D.FINAL.base + D.FINAL.h } },
+  { s: '18 final', f: 'js/scenes/cut.js', q: 'semicircle (π = 22/7)', pi: '22/7', opts: ['77 cm²', '154 cm²', '22 cm²'], ans: '77 cm²', unit: 'cm²', v: A.FINAL.semi(P227), work: '½ × 22/7 × 7 × 7',
+    mis: { 'whole circle (½ forgotten)': P227.mul(49), 'half the circumference, πr': P227.mul(7) } },
   { s: '18 final', f: 'js/scenes/cut.js', q: 'whole shape (π = 22/7)', pi: '22/7', opts: ['294 cm²', '217 cm²', '147 cm²'], ans: '217 cm²', unit: 'cm²', v: A.FINAL.par.add(A.FINAL.semi(P227)), work: '14 × 10 + ½ × 22/7 × 7 × 7',
     mis: { 'whole circle (½ forgotten): 140 + 154': A.FINAL.par.add(P227.mul(49)), 'parallelogram as ½ × b × h: 70 + 77': A.FINAL.par.mul(HALF).add(A.FINAL.semi(P227)) } },
 ];
 
 /* the totals of the two cut methods (spoken and written in twoWays) */
+const TW = QUESTIONS.filter((q) => q.s === '17 twoWays');
 check('cuts', 'twoWays: 36 + 90 = 126 = 54 + 72 = area of the L (lesson.js)',
-  QUESTIONS[23].v.add(QUESTIONS[24].v).eq(126) && QUESTIONS[25].v.add(QUESTIONS[26].v).eq(126) && D.LCUT.area === 126);
+  TW[0].v.add(TW[1].v).eq(126) && TW[2].v.add(TW[3].v).eq(126) && D.LCUT.area === 126);
 
 const srcCache = {};
 const src = (f) => (srcCache[f] = srcCache[f] || read(f));
@@ -511,7 +524,7 @@ QUESTIONS.forEach((qq, i) => {
 {
   const lenPos = answerPos.slice(0, 10), mid = lenPos.filter((p) => p === 1).length;
   check('distractors', 'Answer position varies across the 10 length questions', mid <= 6, `answer is the 2nd option in ${mid} of 10 (positions ${lenPos.map((p) => p + 1).join(',')})`, 'WARN');
-  rec('INFO', 'distractors', 'Answer positions, all 28 questions (1 = first)', answerPos.map((p) => p + 1).join(','));
+  rec('INFO', 'distractors', `Answer positions, all ${answerPos.length} questions (1 = first)`, answerPos.map((p) => p + 1).join(','));
 }
 
 /* ------------------------------------------------------------------ pi conventions and rounding */

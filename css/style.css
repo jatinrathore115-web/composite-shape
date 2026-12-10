@@ -697,3 +697,19 @@ body.rm .bigopt.ask, body.rm .nav-btn.hint, body.rm .card.acc::before { animatio
 .en-orb.trail { box-shadow: 0 0 8px 2px rgba(70,220,255,.5); }
 /* in smaller text (the notes, the working, the small headings) the fraction is kept large enough to read */
 .panel .note .frac, .work .frac, .prow .calc .frac { font-size: .8em; }
+
+/* ---------------- Take a shape out (G.dragOut: remove, area4, area5) ----------------
+   The shape to take out breathes its rim a few times (like a tap target), shows a grab hand,
+   and gets a clear focus ring from the keyboard. */
+.part.take-out { cursor: grab; outline: none; }
+.part.take-out:active { cursor: grabbing; }
+.part.take-out .part-stroke { animation: tapRim 1.6s ease-in-out 4 forwards; }
+.part.take-out:focus-visible .part-stroke { animation: none; opacity: 1; stroke: #FFE27A; stroke-width: 5; }
+@media (prefers-reduced-motion: reduce) { .part.take-out .part-stroke { animation: tapRimStill .01s forwards; } }
+body.rm .part.take-out .part-stroke { animation: none; opacity: .85; }
+
+/* a menu that opens beside its box (answer panels, lowest row) is a little shorter, so it
+   fits under the row's question line */
+.menu.dd.side .opt { height: 40px; }
+.compact .menu.dd.side .opt { height: 48px; }
+

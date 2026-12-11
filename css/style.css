@@ -170,6 +170,9 @@ button:focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; }
    that the tallest thing on it, Swifty, has clear air under the panel's top edge (y 16): the
    buttons are 28 px below it, Swifty's tuft about 18 px. Change --hdr-mid to move the whole row. */
 #stage { --hdr-mid: 66px; }
+/* Back / Next, the screen count, Replay, Pause and Settings are developer tools: shown only with
+   ?dev=1 in the URL (html.dev, js/core.js). Without them the header is Swifty and the pill alone. */
+html:not(.dev) .nav-group, html:not(.dev) #ctrls, html:not(.dev) #setPop { display: none !important; }
 /* Back / Next: side by side in the panel's top-left corner, 16 px in from its left edge */
 .nav-group { position: absolute; left: 32px; top: calc(var(--hdr-mid) - 22px); display: flex; gap: 8px; }
 .nav-btn { height: 44px; display: flex; align-items: center; gap: 4px; border-radius: 12px;
@@ -197,8 +200,10 @@ button:focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; }
    at x 284 with "19/19"). It is centred on the stage and kept clear of them: the box is symmetric
    about the centre with the group outside it, and a line too wide for it starts at its left edge
    and runs on to the right (safe center); the widest line then ends at x 1254, inside the panel. */
+/* (with the dev tools: kept clear of them, .dev #instr below; without them it has the width of the panel) */
+.dev #instr { left: 300px; right: 300px; }
 /* Vertically the pill (50 px tall, 4 px down in its box) is centred on the header line. */
-#instr { position: absolute; left: 300px; right: 300px; top: calc(var(--hdr-mid) - 29px); height: 84px; pointer-events: none; }
+#instr { position: absolute; left: 60px; right: 60px; top: calc(var(--hdr-mid) - 29px); height: 84px; pointer-events: none; }
 #instr .row { display: flex; justify-content: safe center; align-items: flex-start; }
 #instr .sw-slot { position: relative; flex: 0 0 auto; width: 0; height: 80px; }
 #instr .col { position: relative; flex: 0 0 auto; min-width: 0; margin-top: 4px; }
@@ -586,7 +591,7 @@ button:focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; }
    Back / Next grow (and the heading keeps clear of them), every tap target reaches past its
    drawn edge, menu choices get taller, and measurement labels are a step larger. */
 .compact .nav-group { top: calc(var(--hdr-mid) - 27.5px); transform: scale(1.25); transform-origin: 0 0; }
-.compact #instr { left: 362px; right: 362px; }   /* the group, 1.25x, ends at x 347 */
+.dev .compact #instr { left: 362px; right: 362px; }   /* the group, 1.25x, ends at x 347 */
 /* from x 362 the two widest lines would run past the panel at 24 px: long lines are a step smaller */
 .compact #instr .line.long { font-size: 22px; }
 .compact .nav-btn { position: relative; }

@@ -8,7 +8,7 @@ Legend: rows marked `*` are feedback lines, said only after a wrong answer. A hi
 
 ## Flags at a glance
 
-**28 lines have no recorded clip (and no cue table).** 13 are older lines; 8 came with the square units and the reasoning question in twoWays; the last 7 are new in the full-project review round (taking a shape out, area3 part by part, the final challenge step by step). All of them play with the browser voice, which differs from the recorded "Samantha" voice:
+**28 lines have no recorded clip (and no cue table)**, plus the 29 wrong-choice replies listed after this table. 13 are older lines; 8 came with the square units and the reasoning question in twoWays; the last 7 are new in the full-project review round (taking a shape out, area3 part by part, the final challenge step by step). All of them play with the browser voice, which differs from the recorded "Samantha" voice:
 
 | key | screen | caption |
 |---|---|---|
@@ -40,6 +40,40 @@ Legend: rows marked `*` are feedback lines, said only after a wrong answer. A hi
 | `parTop` | 18 final | Opposite sides of a parallelogram are equal, so the top is also 14 cm. |
 | `qRadius` | 18 final | What is the radius of the semicircle? |
 | `qPar` | 18 final | What is the area of the parallelogram? |
+
+**29 more lines without a clip: the replies to a wrong choice** (`js/miscon.js` picks the one that fits the mistake; each follows the recorded "Not quite."):
+
+| Key | Caption | Spoken (if different) |
+|---|---|---|
+| `mPerim` | That goes around the edge. Area is the space inside. |  |
+| `mSum` | That adds the lengths. For area, multiply them. |  |
+| `mRectSide` | That is the rectangle’s side. Look at the square. | That is the rectangle's side. Look at the square. |
+| `mOnePartLen` | That is only one part. Add both parts of this side. |  |
+| `mDiam` | That is the diameter. The radius is half of it. |  |
+| `mDiamDouble` | The radius is shorter than the diameter, not longer. |  |
+| `mNotHeight` | That is the total height. The radius is half the diameter. |  |
+| `mTotalHUp` | That is the total height. Take away the semicircle on top. |  |
+| `mTotalHDown` | That is the total height. Take away the square below. |  |
+| `mNotWidth` | Take away the semicircle’s height, the radius, not the width. | Take away the semicircle's height, the radius, not the width. |
+| `mSqSide` | That is the square’s side. The roof sits above it. | That is the square's side. The roof sits above it. |
+| `mOneSide` | The path is on both sides. Take its width off twice. |  |
+| `mPathAdd` | The lawn is inside the path, so it is shorter. |  |
+| `mOuter` | That is the outer width. The path is at the top and bottom too. |  |
+| `mRingAdd` | The small circle is inside, so its radius is shorter. |  |
+| `mRingDiam` | Start from the big radius, not the diameter. |  |
+| `mBound` | That counts empty space too. Add only the shape’s parts. | That counts empty space too. Add only the shape's parts. |
+| `mOnePart` | That is only one part. Add both parts. |  |
+| `mSemiHalf` | That is a whole circle. A semicircle is half of it. |  |
+| `mCirc` | That is the distance around. Area uses π × radius × radius. | That is the distance around. Area uses pi times radius times radius. |
+| `mWholeCircle` | That uses a whole circle. Only half a circle is there. |  |
+| `mTriHalf` | That is a whole rectangle. A triangle is half of it. |  |
+| `mTriCheck` | Check the triangle. It is half of base × height. | Check the triangle. It is half of base times height. |
+| `mAddRemoved` | That adds the part that was taken out. Subtract it. |  |
+| `mLawnOnly` | That is the lawn. The path is the part around it. |  |
+| `mNoSquare` | Use the radius twice: π × radius × radius. | Use the radius twice. Pi times radius times radius. |
+| `mRingWidth` | 4 cm is the ring’s width, not a radius. | 4 centimeters is the ring's width, not a radius. |
+| `mParH` | That is the parallelogram’s height. The radius is half the top. | That is the parallelogram's height. The radius is half the top. |
+| `mParHalf` | A parallelogram is not halved. Use base × height. | A parallelogram is not halved. Use base times height. |
 
 They are all missing from `assets/vo/manifest.json` too. `tools/make_vo.py` and then `tools/make_cues.py` would create them. For every other line, the clip and cue table match the current spoken text: the SHA-1 in the manifest and `vo_cues.js` equals the one `make_vo.py` / `make_cues.py` would compute, so no clip is out of date.
 

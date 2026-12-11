@@ -106,4 +106,5 @@ The top bar has a **Back** button to the left of the progress bar and a **Next**
 - `?mute` starts with sound off.
 - `?speed=3` runs everything faster.
 - `?fast&auto` plays through the whole lesson automatically, answering every question.
-- `Shift+N` and `Shift+B` do the same as Next and Back.
+- `?dev=1` turns on the developer tools: Back / Next and the screen count (top left), Replay, Pause and Settings (top right), and the `Shift+N` / `Shift+B` keys for Next and Back. Without it (or with `?dev=0`) learners see only Swifty and the line in the header; the P key and a hidden tab still pause the lesson. Settings saved in dev mode do not carry over to normal play.
+- Example: `index.html?dev=1&scene=area3`.

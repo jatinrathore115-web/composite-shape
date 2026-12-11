@@ -8,6 +8,11 @@
   G.qs = qs;
   G.fast = qs.has('fast');          // test: everything 12x
   G.auto = qs.has('auto');          // test: interactions answer themselves
+  /* ?dev=1: developer tools in the header (Back / Next, the screen count, Replay, Pause,
+     Settings) and the Shift+N / Shift+B screen jumps. Without it learners see only Swifty and the
+     line; ?dev=0 or no flag = off. */
+  G.dev = qs.has('dev') && !/^(0|false|off|no)$/i.test(qs.get('dev'));
+  document.documentElement.classList.toggle('dev', G.dev);
   G.autoWrong = G.auto && qs.has('wrong') ? (+qs.get('wrong') || 3600) : 0;   // test: ...after one wrong pick at each answer box (?wrong=ms: the right pick that long after)
   G.reduced = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   G.timeScale = G.fast ? 12 : (parseFloat(qs.get('speed')) || (G.reduced ? 2 : 1));

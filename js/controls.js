@@ -1,4 +1,5 @@
-/* Lesson controls and progress (top bar):
+/* Lesson controls and progress (top bar). The buttons (Replay, Pause, Settings) are dev tools,
+   shown only with ?dev=1 (css .dev); Pause itself (tab hidden, P key) works for everyone:
      - Replay: start this screen again from its beginning (nothing is counted twice).
      - Pause: the voice, every teaching animation, every timed step and Swifty stop where they
        are; Resume carries on from the same point. The lesson also pauses when the tab is hidden.
@@ -117,7 +118,9 @@
   /* ================= Settings ================= */
   const KEY = 'shapeFusion.settings';
   let prefs = { voice: true, sfx: true, music: true, motion: !G.reduced };
-  try { Object.assign(prefs, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* private mode */ }
+  // saved settings apply only with the dev tools (?dev=1), where the Settings panel can change
+  // them back; learners always get voice, sounds and music on, and motion as the system says
+  if (G.dev) { try { Object.assign(prefs, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* private mode */ } }
   const pop = H('div', { id: 'setPop', class: 'hidden', role: 'dialog', 'aria-label': 'Settings' }, $('#topbar'));
   const ROWS = [
     ['voice', 'Voice', 'Swifty reads every line aloud'],

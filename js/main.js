@@ -268,7 +268,7 @@
     runFrom(i, true);
   };
 
-  /* ---------- Back / Next (top bar) ----------
+  /* ---------- Back / Next (top bar; shown only with ?dev=1, see css .dev) ----------
      One screen back or on, from anywhere in a screen (questions need not be answered).
      The screen stops at once (voice, waits, Swifty's moves), fades out quickly, and the
      other screen starts from its beginning. Back is off on the first screen, Next on the last. */
@@ -303,6 +303,7 @@
   navBack.addEventListener('click', () => navTo(-1));
   navNext.addEventListener('click', () => navTo(1));
   addEventListener('keydown', (e) => {
+    if (!G.dev) return;               // screen jumps are a dev tool (?dev=1)
     if (e.shiftKey && e.key === 'N') navTo(1);
     if (e.shiftKey && e.key === 'B') navTo(-1);
   });

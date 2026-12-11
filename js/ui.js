@@ -18,12 +18,11 @@
   /* ---------- text ----------
      The heading is a pill beside Swifty (js/swifty.js). Every line Swifty says shows in it, one at
      a time, each replacing the one before: 'top' lines, and 'none' lines too once Swifty is about.
-     Words still to be said are hidden (they keep their space, so the box is already the right
-     size) and appear one by one with the voice: each pops up into place, crisp, no blur. */
+     The whole line can be read at once: words still to be said are dimmed (not hidden), and
+     each lights up as it is said, so the voice is followed without anyone waiting for it. */
   const settle = (t) => new Promise((r) => { t.eventCallback('onComplete', r); t.eventCallback('onInterrupt', r); });
-  const RISE = G.reduced ? 0 : 10;
-  UI.WAIT = { opacity: 0, y: RISE, scale: G.reduced ? 1 : 0.9, filter: 'none' };
-  const SHOW = { opacity: 1, y: 0, scale: 1, ease: 'back.out(2)' };
+  UI.WAIT = { opacity: 0.45, y: 0, scale: 1, filter: 'none' };
+  const SHOW = { opacity: 1, y: 0, scale: 1, ease: 'power2.out' };
   /* bring in the words one by one across the voice line that is playing now */
   UI.revealAlong = (ws) => {
     const a = VO.cur, n = Math.max(1, ws.length);
@@ -405,8 +404,11 @@
           btn.classList.add('wrong');
           G.shake(btn, 7);
           setTimeout(() => { btn.classList.remove('wrong'); btn.classList.add('struck'); btn.disabled = true; }, 520);
+          /* the reply speaks to the mistake this choice shows (js/miscon.js); a choice with no
+             entry gets the question's hints in turn */
+          const mis = (window.MISCON || {})[G.current], why = o.why || (mis && mis[o.answer]) || {};
           const hints = o.hints || [];
-          UI.wrong(hints.length ? hints[Math.min(attempts - 1, hints.length - 1)] : null);
+          UI.wrong(why[value] || (hints.length ? hints[Math.min(attempts - 1, hints.length - 1)] : null));
           if (o.onWrong) o.onWrong(attempts);
         }
       },

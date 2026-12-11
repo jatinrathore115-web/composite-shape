@@ -32,7 +32,7 @@ Legend: rows marked `*` are feedback lines, said only after a wrong answer. A hi
 | `whySame` | 17 twoWays | Why do both methods give the same total area? |
 | `whyRight` | 17 twoWays | Yes! Each way covers the same L-shape exactly once. |
 | `whyHint1` | 17 twoWays | Do both sets of pieces fill the same L-shape? |
-| `whyHint2` | 17 twoWays | Different pieces, but each way fills the whole L-shape. |
+| `whyHint2` | 17 twoWays | The pieces differ, but each way fills the whole L-shape. |
 | `pullOut` | 8 remove | Take the inner rectangle out. |
 | `pullFurther` | 8 remove, 14 area4, 15 area5 | Pull it a little further out. (shape let go too soon) |
 | `qTri` | 13 area3 | What is the area of the triangle? |
@@ -68,7 +68,7 @@ They are all missing from `assets/vo/manifest.json` too. `tools/make_vo.py` and 
 | key | caption (text) | spoken (say, if different) | clip | suggested spoken rewrite |
 |---|---|---|---|---|
 | `heyThere` | Hey there! |  | yes |  |
-| `warmUp` | Let’s have a quick warm up. |  | yes |  |
+| `warmUp` | Let’s have a quick warm-up. |  | yes |  |
 
 ### 2. warmup
 
@@ -92,7 +92,7 @@ They are all missing from `assets/vo/manifest.json` too. `tools/make_vo.py` and 
 | `sumTri` | Triangle: ½ × base × height | Triangle. Half times base times height. | yes |  |
 | `sumSquare` | Square: side × side | Square. Side times side. | yes |  |
 | `sumRect` | Rectangle: length × breadth | Rectangle. Length times breadth. | yes |  |
-| `recalled` | We have recalled the name and area of different shapes. |  | yes |  |
+| `recalled` | We have recalled the names and areas of different shapes. |  | yes |  |
 
 ### 4. compose
 
@@ -302,7 +302,7 @@ The learner takes the inner rectangle out (drag, tap or Enter) before the defini
 | `bothSame` | Both ways give the same area! |  | yes |  |
 | `whySame` | Why do both methods give the same total area? |  | **no** |  |
 | *`whyHint1` | Do both sets of pieces fill the same L-shape? | Look at what the pieces cover. Do they fill the same L-shape? | **no** |  |
-| *`whyHint2` | Different pieces, but each way fills the whole L-shape. | The pieces are different, but together they cover the whole L-shape with no gaps or overlaps. | **no** |  |
+| *`whyHint2` | The pieces differ, but each way fills the whole L-shape. | The pieces are different, but together they cover the whole L-shape with no gaps or overlaps. | **no** |  |
 | `whyRight` | Yes! Each way covers the same L-shape exactly once. | Yes! Each way covers the same L-shape exactly once, so the total area stays the same. | **no** |  |
 
 ### 18. final
@@ -330,7 +330,7 @@ The learner takes the inner rectangle out (drag, tap or Enter) before the defini
 | key | caption (text) | spoken (say, if different) | clip | suggested spoken rewrite |
 |---|---|---|---|---|
 | `complete` | Fusion Complete! | Fusion complete! You can now find the area of composite shapes. | yes |  |
-| `takeaway` | Add the areas of joined shapes. Subtract the area of removed shapes. | Remember. Add the areas of joined shapes. Subtract the area of removed shapes. | yes |  |
+| `takeaway` | Add the areas of joined shapes. Subtract the areas of removed shapes. | Remember. Add the areas of joined shapes. Subtract the area of removed shapes. | yes |  |
 
 ### Shared feedback (any screen)
 

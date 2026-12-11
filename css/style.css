@@ -108,7 +108,9 @@ button:focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; }
 .dim.gold line.arrow { stroke: var(--gold); }
 .dim-label, .fig-label {
   font: 700 24px var(--fMath); fill: var(--text);
-  paint-order: stroke; stroke: #07132F; stroke-width: 6px; stroke-linejoin: round;
+  /* a slim halo, not an outline: light text on the dark stage needs no border to read, only a
+     thin, soft knock-out where it crosses a line (about 1.2 px, half-transparent) */
+  paint-order: stroke; stroke: rgba(9,8,34,.5); stroke-width: 2.4px; stroke-linejoin: round;
   dominant-baseline: central;
 }
 .dim.gold .dim-label { fill: var(--gold); }
@@ -126,11 +128,10 @@ button:focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; }
 .fig-label.area { font: 800 24px var(--fMath); }
 .fig-label.word-cyan { fill: var(--cyan); }
 .fig-label.word-gold { fill: var(--gold); }
-/* a label written inside a shape (Fig.inLabel): kept fully inside the shape, with a soft shadow
-   and a light rim instead of the heavy dark outline the labels on the background wear */
-.fig-label.in { stroke: rgba(4,12,36,.5); stroke-width: 3px; filter: url(#txtShadow); }
-/* ...on a bright fill (yellow, mint, coral...) white or gold letters need a firmer dark rim to read */
-.fig-label.in { stroke: rgba(8,10,40,.86); stroke-width: 5px; }
+/* a label written inside a shape (Fig.inLabel), often white or gold on a bright fill (yellow,
+   mint, coral...): a fine rim for the letter edges and a soft dark halo behind them (#txtShadow,
+   js/geo.js) give the contrast, so no heavy outline is needed */
+.fig-label.in { stroke: rgba(6,10,36,.6); stroke-width: 2px; filter: url(#txtShadow); }
 /* A height: fine short dashes (the textbook mark for a perpendicular height). A radius: longer
    dashes. Both sit on one soft, continuous dark track (.mark-under) that keeps them clear on a
    bright fill: a dark ring round every dot made the line read as a heavy chain. */
@@ -164,9 +165,13 @@ button:focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; }
 #hud > * { pointer-events: auto; }
 #topbar { position: absolute; left: 0; right: 0; top: 0; height: 0; pointer-events: none; }
 #topbar > * { pointer-events: auto; }
-/* Back / Next: side by side in the panel's top-left corner, 16 px in from both of its edges,
-   centred on the heading pill's line (#instr) */
-.nav-group { position: absolute; left: 32px; top: 32px; display: flex; gap: 8px; }
+/* The header is one row on one centre line (--hdr-mid): Back / Next and the screen count on the
+   left, Swifty and the pill in the middle, the controls on the right. The line sits low enough
+   that the tallest thing on it, Swifty, has clear air under the panel's top edge (y 16): the
+   buttons are 28 px below it, Swifty's tuft about 18 px. Change --hdr-mid to move the whole row. */
+#stage { --hdr-mid: 66px; }
+/* Back / Next: side by side in the panel's top-left corner, 16 px in from its left edge */
+.nav-group { position: absolute; left: 32px; top: calc(var(--hdr-mid) - 22px); display: flex; gap: 8px; }
 .nav-btn { height: 44px; display: flex; align-items: center; gap: 4px; border-radius: 12px;
   border: 1.5px solid rgba(70,220,255,.35); background: rgba(16,39,75,.7); color: var(--text);
   font: 600 17px var(--fTitle); letter-spacing: .02em; cursor: pointer; transition: transform .15s, border-color .15s, background .15s, opacity .2s; }
@@ -192,7 +197,8 @@ button:focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; }
    at x 284 with "19/19"). It is centred on the stage and kept clear of them: the box is symmetric
    about the centre with the group outside it, and a line too wide for it starts at its left edge
    and runs on to the right (safe center); the widest line then ends at x 1254, inside the panel. */
-#instr { position: absolute; left: 300px; right: 300px; top: 25px; height: 84px; pointer-events: none; }
+/* Vertically the pill (50 px tall, 4 px down in its box) is centred on the header line. */
+#instr { position: absolute; left: 300px; right: 300px; top: calc(var(--hdr-mid) - 29px); height: 84px; pointer-events: none; }
 #instr .row { display: flex; justify-content: safe center; align-items: flex-start; }
 #instr .sw-slot { position: relative; flex: 0 0 auto; width: 0; height: 80px; }
 #instr .col { position: relative; flex: 0 0 auto; min-width: 0; margin-top: 4px; }
@@ -242,37 +248,48 @@ button:focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; }
   font: 600 24px/1.35 var(--fTitle); color: var(--text); white-space: nowrap; opacity: 0; pointer-events: none; }
 #strip em { font-style: normal; color: var(--gold); }
 
-/* Continue: a glossy blue orb in the panel's bottom-right corner, 20 px in from its right edge,
-   level with "Hear it again" (.btn-again, centre y 663). The icon says what it does: an arrow to
-   go on, a tick to finish, a replay arrow to play again (js/ui.js, UI.next); the words are the
-   button's name and tooltip. js moves the button (it pops in); the orb inside takes the hover
-   and press, so the two never fight over one transform. */
-.btn-next { --d: 64px; position: absolute; right: 36px; top: 631px; width: var(--d); height: var(--d); padding: 0; border: 0;
+/* Continue: a glossy amber button in the panel's bottom-right corner, 20 px in from its right
+   edge, level with "Hear it again" (.btn-again, centre y 663). A warm sphere (light from the top
+   left, deeper orange to the rim) with a gloss cap and a small highlight; the icon is chunky white
+   with a dark brown outline: a block arrow to go on, a tick to finish, a replay arrow to play
+   again (js/ui.js, UI.next). js moves the button (it pops in); the orb inside takes the hover and
+   press, so the two never fight over one transform. */
+.btn-next { --d: 66px; position: absolute; right: 35px; top: 630px; width: var(--d); height: var(--d); padding: 0; border: 0;
   border-radius: 50%; background: none; cursor: pointer; opacity: 0; visibility: hidden; -webkit-tap-highlight-color: transparent; }
 .btn-next .orb { position: absolute; inset: 0; border-radius: 50%; display: grid; place-items: center; overflow: hidden;
-  /* a soft light bouncing up from below, over a sky-blue body that deepens to the rim */
   background:
-    radial-gradient(90% 55% at 50% 100%, rgba(140,232,255,.55), rgba(140,232,255,0) 70%),
-    linear-gradient(180deg, #5BCBF8 0%, #2BA4EE 45%, #1479D6 100%);
-  border: 3px solid #0B5BAE;
-  box-shadow: inset 0 -5px 10px rgba(6,46,110,.35), 0 0 0 1.5px rgba(70,220,255,.5), 0 8px 18px rgba(6,3,20,.5);
+    radial-gradient(70% 40% at 50% 96%, rgba(255,226,120,.6), rgba(255,226,120,0) 70%),
+    radial-gradient(120% 110% at 34% 22%, #FFD84D 0%, #FFBE1F 38%, #F99B05 70%, #E97C00 100%);
+  border: 3px solid #D46A00;
+  box-shadow: inset 0 -6px 10px rgba(160,60,0,.32), inset 0 2px 4px rgba(255,244,190,.55),
+    0 0 0 1.5px rgba(90,36,0,.45), 0 8px 18px rgba(6,3,20,.5);
   transition: transform .18s var(--ease-out), filter .18s, box-shadow .2s; }
-/* the gloss: a pale cap over the top half */
-.btn-next .orb::before { content: ''; position: absolute; left: 11%; right: 11%; top: 4%; height: 47%; border-radius: 50% 50% 46% 46% / 62% 62% 38% 38%;
-  background: linear-gradient(180deg, rgba(255,255,255,.62), rgba(255,255,255,.1)); pointer-events: none; }
-.btn-next svg { position: relative; width: 38px; height: 38px; fill: none; stroke: #fff; stroke-width: 3.3; stroke-linecap: round; stroke-linejoin: round;
-  filter: drop-shadow(0 1.5px 1px rgba(4,40,100,.45)); transition: transform .2s var(--ease-out); }
-.btn-next:hover .orb { transform: translateY(-2px); filter: brightness(1.08) saturate(1.05);
-  box-shadow: inset 0 -5px 10px rgba(6,46,110,.35), 0 0 0 1.5px rgba(70,220,255,.75), 0 0 22px rgba(0,229,255,.4), 0 10px 20px rgba(6,3,20,.5); }
+/* the gloss: a pale cap over the top half, and a small bright streak at the top left */
+.btn-next .orb::before { content: ''; position: absolute; left: 12%; right: 12%; top: 5%; height: 44%; border-radius: 50% 50% 46% 46% / 62% 62% 38% 38%;
+  background: linear-gradient(180deg, rgba(255,255,255,.7), rgba(255,255,255,.06)); pointer-events: none; }
+.btn-next .orb::after { content: ''; position: absolute; left: 19%; top: 15%; width: 15%; height: 9%; border-radius: 50%;
+  background: rgba(255,255,255,.92); transform: rotate(-32deg); pointer-events: none; }
+.btn-next svg { position: relative; z-index: 1; width: 42px; height: 42px; overflow: visible;
+  filter: drop-shadow(0 1.5px 0 rgba(120,48,0,.35)); transition: transform .2s var(--ease-out); }
+.btn-next svg path { stroke-linecap: round; stroke-linejoin: round; }
+/* the block arrow: one filled shape, its outline drawn round it */
+.btn-next svg.go .ol { fill: url(#nxFace); stroke: #4A2306; stroke-width: 1.55; }
+.btn-next svg.go .fg { display: none; }
+/* the tick and the replay arrow: a thick dark stroke under a white one */
+.btn-next svg:not(.go) .ol { fill: none; stroke: #4A2306; stroke-width: 6.4; }
+.btn-next svg:not(.go) .fg { fill: none; stroke: url(#nxFace); stroke-width: 3.4; }
+.btn-next:hover .orb { transform: translateY(-2px); filter: brightness(1.06) saturate(1.05);
+  box-shadow: inset 0 -6px 10px rgba(160,60,0,.32), inset 0 2px 4px rgba(255,244,190,.55),
+    0 0 0 1.5px rgba(90,36,0,.45), 0 0 22px rgba(255,190,60,.5), 0 10px 20px rgba(6,3,20,.5); }
 .btn-next:hover svg.go { transform: translateX(2px); }
 .btn-next:active .orb { transform: translateY(1px) scale(.94); filter: brightness(.96);
-  box-shadow: inset 0 3px 8px rgba(6,46,110,.45), 0 0 0 1.5px rgba(70,220,255,.6), 0 4px 10px rgba(6,3,20,.5); }
+  box-shadow: inset 0 3px 8px rgba(160,60,0,.45), 0 0 0 1.5px rgba(90,36,0,.45), 0 4px 10px rgba(6,3,20,.5); }
 .btn-next:focus-visible { outline-offset: 4px; }
-/* the call to go on breathes a few times, then rests (the idle hint takes over if needed) */
+/* the call to go on breathes a warm glow a few times, then rests (the idle hint takes over if needed) */
 .btn-next.show .orb { animation: nextGlow 2.4s ease-in-out 1.2s 4; }
 @keyframes nextGlow {
-  0%,100% { box-shadow: inset 0 -5px 10px rgba(6,46,110,.35), 0 0 0 1.5px rgba(70,220,255,.5), 0 0 0 rgba(0,229,255,0), 0 8px 18px rgba(6,3,20,.5); }
-  50% { box-shadow: inset 0 -5px 10px rgba(6,46,110,.35), 0 0 0 1.5px rgba(70,220,255,.85), 0 0 26px rgba(0,229,255,.55), 0 8px 18px rgba(6,3,20,.5); } }
+  0%,100% { box-shadow: inset 0 -6px 10px rgba(160,60,0,.32), inset 0 2px 4px rgba(255,244,190,.55), 0 0 0 1.5px rgba(90,36,0,.45), 0 0 0 rgba(255,190,60,0), 0 8px 18px rgba(6,3,20,.5); }
+  50% { box-shadow: inset 0 -6px 10px rgba(160,60,0,.32), inset 0 2px 4px rgba(255,244,190,.55), 0 0 0 1.5px rgba(90,36,0,.45), 0 0 26px rgba(255,190,60,.6), 0 8px 18px rgba(6,3,20,.5); } }
 
 /* ---------------- Answer box + menus (the bottom tray is no longer used) ---------------- */
 .ans { position: absolute; height: 46px; border-radius: 12px; border: 2px solid rgba(70,220,255,.35); background: rgba(13,32,66,.94);
@@ -533,12 +550,11 @@ button:focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; }
   background: radial-gradient(circle, #FBFFD6 0 22%, rgba(196,255,96,.95) 40%, rgba(150,255,70,0) 72%);
   box-shadow: 0 0 12px 4px rgba(160,255,80,.42); opacity: 0; will-change: transform, opacity; }
 
-/* Play button: the artwork's button (normal), its gold glow on hover, the lime ring when pressed */
+/* Play button (assets/start/play-button.png): its gold glow on hover; pressed, it dips and glows lime */
 #btnPlay { position: absolute; padding: 0; margin: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; will-change: transform; }
 #btnPlay:focus-visible { outline: 5px solid #FFE27A; outline-offset: 6px; }
 #btnPlay .bp { position: absolute; inset: 0; transition: transform .18s cubic-bezier(.3,1.5,.5,1), filter .2s; }
-#btnPlay .face { left: 0; top: 0; width: 100%; height: 100%; }
-#btnPlay .face.p { opacity: 0; transition: opacity .08s; }
+#btnPlay .face { left: 0; top: 0; width: 100%; height: 100%; object-fit: contain; }
 .st-btn-shadow { position: absolute; border-radius: 50%; pointer-events: none; background: radial-gradient(closest-side, rgba(14,8,40,.55), rgba(14,8,40,.28) 55%, rgba(14,8,40,0) 100%); }
 #btnPlay .pulse { position: absolute; inset: 3px; border-radius: 50%; border: 4px solid rgba(255,222,110,.85); box-shadow: 0 0 16px rgba(255,200,70,.6), inset 0 0 10px rgba(255,200,70,.35);
   pointer-events: none; opacity: 0; }
@@ -550,7 +566,6 @@ button:focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; }
 }
 #btnPlay:focus-visible .bp { transform: scale(1.05); filter: brightness(1.06) drop-shadow(0 0 10px rgba(255,208,76,.9)) drop-shadow(0 0 24px rgba(255,186,60,.45)); }
 #btnPlay:active .bp, #btnPlay.pressed .bp { transform: scale(.965); filter: brightness(1.08) drop-shadow(0 0 11px rgba(150,255,70,.95)) drop-shadow(0 0 28px rgba(120,255,60,.55)); }
-#btnPlay:active .face.p, #btnPlay.pressed .face.p { opacity: 1; }
 #btnPlay:active .pulse, #btnPlay.pressed .pulse { animation: none; opacity: 0; }
 
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
@@ -570,7 +585,7 @@ button:focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; }
    The 16:9 composition stays; what changes is what a finger and an eye need at that size:
    Back / Next grow (and the heading keeps clear of them), every tap target reaches past its
    drawn edge, menu choices get taller, and measurement labels are a step larger. */
-.compact .nav-group { top: 26px; transform: scale(1.25); transform-origin: 0 0; }
+.compact .nav-group { top: calc(var(--hdr-mid) - 27.5px); transform: scale(1.25); transform-origin: 0 0; }
 .compact #instr { left: 362px; right: 362px; }   /* the group, 1.25x, ends at x 347 */
 /* from x 362 the two widest lines would run past the panel at 24 px: long lines are a step smaller */
 .compact #instr .line.long { font-size: 22px; }
@@ -608,26 +623,15 @@ button:focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; }
 
 /* ---------------- Lesson controls (js/controls.js): Replay, Pause, Settings ----------------
    Top right, on the same line as Back / Next, in the same material. */
-#ctrls { position: absolute; right: 32px; top: 32px; display: flex; gap: 8px; }
+#ctrls { position: absolute; right: 32px; top: calc(var(--hdr-mid) - 22px); display: flex; gap: 8px; }
 .ctl { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; cursor: pointer;
   border: 1.5px solid rgba(70,220,255,.35); background: rgba(16,39,75,.7); transition: transform .12s, border-color .15s, background .15s; }
 .ctl svg { width: 22px; height: 22px; fill: var(--text); }
 .ctl:hover { border-color: var(--cyanB); background: rgba(16,39,75,1); }
 .ctl:active { transform: scale(.92); }
 .ctl.on { border-color: var(--gold); background: rgba(80,58,12,.6); }
-.compact #ctrls { top: 26px; transform: scale(1.25); transform-origin: 100% 0; }
+.compact #ctrls { top: calc(var(--hdr-mid) - 27.5px); transform: scale(1.25); transform-origin: 100% 0; }
 
-/* Portal energy: one segment per skill, under Back / Next */
-#energy { position: absolute; left: 32px; top: 86px; display: flex; align-items: center; gap: 10px; }
-.en-lbl { font: 700 13px var(--fTitle); letter-spacing: .08em; text-transform: uppercase; color: rgba(169,196,228,.8); }
-.en-segs { display: flex; gap: 5px; }
-.en-seg { position: relative; width: 26px; height: 10px; border-radius: 5px; overflow: hidden; background: rgba(70,220,255,.14);
-  box-shadow: inset 0 0 0 1px rgba(70,220,255,.35); }
-.en-seg i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: inherit; background: linear-gradient(90deg, #46DCFF, #9AF3FF);
-  transition: width .5s cubic-bezier(.3,.7,.3,1); }
-.en-seg.full i { background: linear-gradient(90deg, #FFD37A, #46DCFF); }
-.en-spark { position: absolute; width: 6px; height: 6px; margin: -3px 0 0 -3px; background: #9AF3FF; pointer-events: none; z-index: 50; }
-.compact #energy { top: 92px; }
 
 /* Paused: the stage dims under a card; nothing else can be touched until Resume */
 #pauseVeil { position: absolute; inset: 0; z-index: 90; display: grid; place-items: center; background: rgba(8,5,28,.62); backdrop-filter: blur(2px); }
@@ -677,6 +681,7 @@ body.rm .bigopt.ask, body.rm .nav-btn.hint, body.rm .card.acc::before { animatio
 
 /* a heading line too long for one row: two balanced rows, so the pill never reaches the controls */
 #instr .line.wrap { white-space: normal; max-width: 640px; text-wrap: balance; font-size: 24px; line-height: 29px; }
+.compact #instr .line.wrap { max-width: 540px; }   /* matches lineMax() in js/ui.js */
 .ans.good, .ans.bad { animation: none; }   /* the waiting pulse gives way to the answer's colour */
 
 /* an answer that has melted into its line keeps no frame at all (its green flash came before) */
@@ -690,11 +695,6 @@ body.rm .bigopt.ask, body.rm .nav-btn.hint, body.rm .card.acc::before { animatio
 .frac .fn { padding: 0 .18em .07em; border-bottom: max(1.5px, .09em) solid currentColor; align-self: stretch; text-align: center; }
 .frac .fd { padding: .07em .18em 0; }
 
-/* the energy an answer earns, on its way to the Portal energy meter (controls.js, earn) */
-.en-orb { position: absolute; width: 16px; height: 16px; border-radius: 50%; pointer-events: none; z-index: 60;
-  background: radial-gradient(circle, #FFFFFF 0 28%, #9AF3FF 45%, rgba(70,220,255,0) 72%);
-  box-shadow: 0 0 14px 4px rgba(70,220,255,.75); }
-.en-orb.trail { box-shadow: 0 0 8px 2px rgba(70,220,255,.5); }
 /* in smaller text (the notes, the working, the small headings) the fraction is kept large enough to read */
 .panel .note .frac, .work .frac, .prow .calc .frac { font-size: .8em; }
 

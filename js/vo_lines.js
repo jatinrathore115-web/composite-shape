@@ -3,7 +3,7 @@
    This file body must stay valid JSON (tools parse it). */
 window.VO_LINES = {
   "heyThere":      { "text": "Hey there!" },
-  "warmUp":        { "text": "Let’s have a quick warm up.", "say": "Let's have a quick warm up." },
+  "warmUp":        { "text": "Let’s have a quick warm-up.", "say": "Let's have a quick warm up." },
   "lookShapes":    { "text": "Look at these shapes." },
   "eachName":      { "text": "Each shape has a name." },
   "dragNames":     { "text": "Drag each name to its shape." },
@@ -14,7 +14,7 @@ window.VO_LINES = {
   "sumTri":        { "text": "Triangle: ½ × base × height", "say": "Triangle. Half times base times height." },
   "sumSquare":     { "text": "Square: side × side", "say": "Square. Side times side." },
   "sumRect":       { "text": "Rectangle: length × breadth", "say": "Rectangle. Length times breadth." },
-  "recalled":      { "text": "We have recalled the name and area of different shapes." },
+  "recalled":      { "text": "We have recalled the names and areas of different shapes." },
 
   "learnComposite":{ "text": "Let’s learn about composite shapes.", "say": "Let's learn about composite shapes." },
   "takeSqRect":    { "text": "Let’s take a square and a rectangle.", "say": "Let's take a square and a rectangle." },
@@ -52,7 +52,7 @@ window.VO_LINES = {
   "whySame":        { "text": "Why do both methods give the same total area?" },
   "whyRight":       { "text": "Yes! Each way covers the same L-shape exactly once.", "say": "Yes! Each way covers the same L-shape exactly once, so the total area stays the same." },
   "whyHint1":       { "text": "Do both sets of pieces fill the same L-shape?", "say": "Look at what the pieces cover. Do they fill the same L-shape?" },
-  "whyHint2":       { "text": "Different pieces, but each way fills the whole L-shape.", "say": "The pieces are different, but together they cover the whole L-shape with no gaps or overlaps." },
+  "whyHint2":       { "text": "The pieces differ, but each way fills the whole L-shape.", "say": "The pieces are different, but together they cover the whole L-shape with no gaps or overlaps." },
   "pullOut":       { "text": "Take the inner rectangle out." },
   "pullFurther":   { "text": "Pull it a little further out." },
   "alsoComposite": { "text": "This is also a composite shape." },
@@ -135,7 +135,7 @@ window.VO_LINES = {
   "hFinal2":       { "text": "Parallelogram = base × height.  Semicircle = ½ × π × 7 × 7", "say": "Parallelogram is base times height. Semicircle is half, times pi, times 7, times 7." },
 
   "complete":      { "text": "Fusion Complete!", "say": "Fusion complete! You can now find the area of composite shapes." },
-  "takeaway":      { "text": "Add the areas of joined shapes. Subtract the area of removed shapes.", "say": "Remember. Add the areas of joined shapes. Subtract the area of removed shapes." },
+  "takeaway":      { "text": "Add the areas of joined shapes. Subtract the areas of removed shapes.", "say": "Remember. Add the areas of joined shapes. Subtract the area of removed shapes." },
 
   "notQuite":      { "text": "Not quite.", "say": "Not quite." },
   "tryAgain":      { "text": "Not quite. Try again.", "say": "Not quite. Try again." },

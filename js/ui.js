@@ -59,14 +59,17 @@
 
   let lineTok = 0;
   /* put the words in the pill, waiting, at the width the line needs */
-  const LINE_MAX = 640;   // px: wider than this, the pill would run under the lesson controls
+  /* px: wider than this, the pill would run under the lesson controls. On small screens (body.compact)
+     Back / Next and the controls are drawn 1.25x, so a long line starts further right (x 456) and the
+     controls start further left (x 1063): the line wraps sooner. */
+  const lineMax = () => (document.body.classList.contains('compact') ? 540 : 640);
   function fill(text) {
     gsap.set(pill, { width: 'auto' });
     instrLine.innerHTML = words(text);
     instrLine.classList.toggle('long', text.length > 50);
     instrLine.classList.remove('wrap');
     instrLine.style.width = '';
-    if (instrLine.scrollWidth > LINE_MAX) {
+    if (instrLine.scrollWidth > lineMax()) {
       instrLine.classList.add('wrap');
       // the pill hugs its longest row (no empty band down the right)
       let r = 0;
@@ -229,17 +232,19 @@
   };
 
   /* ---------- Continue ---------- */
-  /* The round button's icon for each label: what the tap does. The label is its name and tooltip. */
+  /* The round button's icon for each label: what the tap does. The label is its name and tooltip.
+     Every icon is white with a dark outline (css: .btn-next .ol / .fg). The arrow is a solid
+     block shape (filled); the tick and the replay arrow are thick strokes. */
   const NEXT_ICON = {
-    Continue: ['go', 'M4.5 12h15M13 5.5l6.5 6.5-6.5 6.5'],
+    Continue: ['go', 'M3.9 8.7h7.4V5.3c0-.7.8-1 1.3-.6l7.8 6.5c.45.4.45 1.05 0 1.45l-7.8 6.5c-.5.4-1.3.1-1.3-.6v-3.4H3.9c-.7 0-1.2-.5-1.2-1.2V9.9c0-.7.5-1.2 1.2-1.2z'],
     Finish: ['done', 'M5.5 12.5l4.5 4.5 8.5-9.5'],
     'Play again': ['again', 'M18.5 13.5a6.8 6.8 0 1 1-1.9-6.2M17.4 3.6v4.2h-4.2'],
   };
-  const nextIcon = btnNext.querySelector('svg'), nextPath = nextIcon.querySelector('path');
+  const nextIcon = btnNext.querySelector('svg'), nextPaths = nextIcon.querySelectorAll('path.ol, path.fg');
   UI.next = (label = 'Continue') => {
     const [kind, d] = NEXT_ICON[label] || NEXT_ICON.Continue;
     nextIcon.setAttribute('class', kind);
-    nextPath.setAttribute('d', d);
+    nextPaths.forEach((p) => p.setAttribute('d', d));
     btnNext.setAttribute('aria-label', label);
     btnNext.title = label;
     gsap.killTweensOf(btnNext);
@@ -394,7 +399,7 @@
           UI.right();
           G.Idle.disarm();
           onDone(value, btn);
-          if (G.Progress) G.Progress.answer(o, attempts, btn);   // portal energy: counted once
+          if (G.Progress) G.Progress.answer(o, attempts);   // progress data: counted once
         } else {
           attempts++;
           btn.classList.add('wrong');

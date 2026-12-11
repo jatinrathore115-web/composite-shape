@@ -297,3 +297,18 @@ Checked and **not** a bug: one real-pace frame of the final screen shows a notch
 - **No real devices:** nothing was tested on a tablet, with touch or on low-end hardware. Drag was tested with a mouse in headless Edge.
 - **len1 and len4** show their given lengths for about 2 s without a line, because the figure carries over from the screen before.
 - **Idle hints** (the hand) are off in fast mode, so the fast runs do not cover them. They were checked in the separate drag tests.
+
+---
+
+# UI polish (user requests)
+
+| Change | What was done | Files |
+|---|---|---|
+| Start button | Replaced with the supplied green play button. It is a new file, `assets/start/play-button.png`: cleaned of stray specks, made fully opaque and trimmed, at 528 px for sharp high-DPI display. The old `play.png` and `play-pressed.png` stay in the folder but are no longer used. Pressed state: the existing CSS dip and lime glow. | `index.html`, `css/style.css`, `assets/start/` |
+| Portal Energy removed | The meter, the orb that flew to it, its sparks and its chime are gone. Answers are still counted once per question, by skill, as data only (`G.Progress`), and the tests use it. | `js/controls.js`, `js/ui.js`, `css/style.css` |
+| Header spacing | The header is one row on one centre line (`--hdr-mid: 66px`): Back / Next with the screen count, Swifty and the pill, and the controls. Swifty's tuft is now about 18 px below the panel's top edge (it was 6 px), and the buttons are 28 px below it. In compact mode the larger buttons share the same line, and a long pill wraps sooner (540 px) so it never reaches the controls. | `css/style.css`, `js/ui.js` |
+| Label outlines | The 6 px dark outline on figure labels is now a slim 2.4 px half-transparent halo. A label inside a shape has a 2 px rim and a soft blurred dark halo behind it (`#txtShadow`), so it still reads on bright fills. | `css/style.css`, `js/geo.js` |
+| Continue button | A glossy amber orb with a gloss cap and highlight, and chunky white icons with a dark brown outline: a block arrow (Continue), a tick (Finish), a replay arrow (Play again). Built in CSS and SVG, so it is sharp at every size. Same place and size as before. | `index.html`, `css/style.css`, `js/ui.js` |
+| Screen 3 (formulas) | An automatic, narrated introduction again (no tapping). See "Final QA and polish round", #3. | `js/scenes/warmup.js`, `css/style.css` |
+
+Checks after these changes: full lesson 19/19 (38/38, no errors); stress 8/8; maths 238 PASS; overlap scan shows only the 4 known false positives on the formulas screen; screenshots at 1280×720 and 800×450 (compact).

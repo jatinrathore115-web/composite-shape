@@ -4,9 +4,9 @@
        are; Resume carries on from the same point. The lesson also pauses when the tab is hidden.
      - Settings: Voice, Sound effects and Music, each on its own, and Reduced motion; kept for
        the next visit (localStorage).
-     - Portal energy: the mission's progress, one segment per skill. It fills only for answers
-       given (never for screens just viewed), each answer counted once, and it keeps apart
-       answers found on the learner's own and those found after a hint.
+     - Progress (G.Progress): answers given, by skill, each counted once, keeping apart answers
+       found on the learner's own and those found after a hint. It is data only: nothing on
+       screen shows it (the Portal energy meter was removed: the lesson needs no score bar).
    Uses GSAP's global timeline as the lesson clock (see Flow.wait in js/core.js). */
 (function () {
   'use strict';
@@ -16,7 +16,7 @@
   const startEl = $('#start');
   const inLesson = () => !!G.current && startEl.style.display === 'none';
 
-  /* ================= Portal energy (progress by skill) ================= */
+  /* ================= Progress by skill (data only, not shown) ================= */
   const SKILLS = [
     { id: 'parts', name: 'Identify the parts', total: 3 },
     { id: 'lengths', name: 'Find the missing lengths', total: 11 },
@@ -30,79 +30,20 @@
   const done = new Map();     // answer key -> { skill, supported }
   const viewed = new Set();   // screens opened (shown on the last screen, never counted as skill)
 
-  const meter = H('div', { id: 'energy', role: 'group', 'aria-label': 'Portal energy: solve challenges to restore the Shape Portal' }, $('#topbar'));
-  H('span', { class: 'en-lbl', 'aria-hidden': 'true' }, meter, 'Portal energy');
-  const segs = H('div', { class: 'en-segs' }, meter);
-  const segEl = {};
-  SKILLS.forEach((s) => {
-    const el = H('span', { class: 'en-seg', tabindex: '0', 'data-skill': s.id }, segs, '<i></i>');
-    segEl[s.id] = el;
-  });
-  const countOf = (id) => [...done.values()].filter((d) => d.skill === id).length;
-  function paint() {
-    SKILLS.forEach((s) => {
-      const n = Math.min(countOf(s.id), s.total), el = segEl[s.id];
-      el.firstChild.style.width = (100 * n) / s.total + '%';
-      el.classList.toggle('full', n >= s.total);
-      const label = `${s.name}: ${n} of ${s.total}`;
-      el.title = label;
-      el.setAttribute('aria-label', label);
-    });
-  }
-  /* the segment that grew: a short glow and a few sparks from it (no long show) */
-  function celebrate(id) {
-    const el = segEl[id];
-    if (!el) return;
-    A.sfx('activate');
-    gsap.fromTo(el, { boxShadow: '0 0 0 0 rgba(70,220,255,0)' }, { boxShadow: '0 0 16px 3px rgba(70,220,255,.85)', duration: 0.25, yoyo: true, repeat: 1 });
-    if (G.reduced) return;
-    const r = G.rectOf(el);
-    for (let i = 0; i < 6; i++) {
-      const p = H('i', { class: 'en-spark', style: `left:${r.x + r.w / 2}px;top:${r.y + r.h / 2}px` }, $('#hud'));
-      const a = (i / 6) * Math.PI * 2 + Math.random() * 0.5, d = 18 + Math.random() * 14;
-      gsap.fromTo(p, { x: 0, y: 0, opacity: 1, scale: 1, rotation: 45 },
-        { x: Math.cos(a) * d, y: Math.sin(a) * d, opacity: 0, scale: 0.4, duration: 0.6, ease: 'power2.out', onComplete: () => p.remove() });
-    }
-  }
-  /* The energy an answer earns flies to its segment: a small glowing orb with a short trail
-     leaves the answer and arcs up to the meter, and the segment fills as it lands. It starts
-     once the answer is marked right and lands within a second, never in the way of the lesson
-     (no input is blocked, nothing waits for it). Reduced motion: the segment just fills. */
-  function earn(fromEl, id, land) {
-    const seg = segEl[id];
-    if (G.reduced || !fromEl || !seg || !fromEl.isConnected) { land(); return; }
-    const a = G.rectOf(fromEl), b = G.rectOf(seg);
-    if (!a.w && !a.h) { land(); return; }
-    const p0 = { x: a.x + a.w / 2, y: a.y + a.h / 2 }, p2 = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
-    const dist = Math.hypot(p2.x - p0.x, p2.y - p0.y);
-    const c = { x: (p0.x + p2.x) / 2 + (p2.x < p0.x ? 1 : -1) * 0.18 * dist, y: Math.min(p0.y, p2.y) - 0.22 * dist };
-    const at = (t) => { const u = 1 - t; return { x: u * u * p0.x + 2 * u * t * c.x + t * t * p2.x, y: u * u * p0.y + 2 * u * t * c.y + t * t * p2.y }; };
-    const hud = $('#hud');
-    const orbs = [0, 1, 2].map((i) => H('i', { class: 'en-orb' + (i ? ' trail' : ''), style: `left:0;top:0;${i ? `opacity:${0.55 - i * 0.18};transform:scale(${1 - i * 0.25})` : ''}` }, hud));
-    A.sfx('fly');
-    const k = { p: 0 };
-    let landed = false;
-    const done = () => { if (landed) return; landed = true; orbs.forEach((o) => o.remove()); land(); };
-    gsap.to(k, { p: 1, duration: Math.min(0.95, 0.45 + dist / 1400), ease: 'power1.in',
-      onUpdate: () => orbs.forEach((o, i) => { const q = at(Math.max(0, k.p - i * 0.06)); gsap.set(o, { x: q.x, y: q.y, xPercent: -50, yPercent: -50 }); }),
-      onComplete: done, onInterrupt: done });
-    setTimeout(done, 2500);   // whatever happens to the flight, the segment fills
-  }
   G.Progress = {
     SKILLS,
     view(id) { viewed.add(id); },
     /* an answer was given right: key (unique in the lesson), skill, supported (it took a hint).
        Counted once: a replayed screen, or Back then Next, does not count it again. */
-    record(key, skill, supported, fromEl) {
+    record(key, skill, supported) {
       if (done.has(key) || !SKILLS.some((s) => s.id === skill)) return false;
       done.set(key, { skill, supported: !!supported });
-      earn(fromEl, skill, () => { paint(); celebrate(skill); });
       return true;
     },
     /* an answer box (choiceLogic): attempts = wrong tries before the right one */
-    answer(o, attempts, fromEl) {
+    answer(o, attempts) {
       const skill = o.skill || SCENE_SKILL[G.current];
-      if (skill) this.record(`${G.current}|${o.id || o.answer}`, skill, attempts > 0, fromEl);
+      if (skill) this.record(`${G.current}|${o.id || o.answer}`, skill, attempts > 0);
     },
     summary() {
       const all = [...done.values()];
@@ -110,7 +51,6 @@
         total: SKILLS.reduce((n, s) => n + s.total, 0), viewed: viewed.size };
     },
   };
-  paint();
 
   /* ================= Pause / Resume / Replay ================= */
   const bar = H('div', { id: 'ctrls', role: 'toolbar', 'aria-label': 'Lesson controls' }, $('#topbar'));

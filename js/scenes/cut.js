@@ -656,7 +656,7 @@
       const hd = H('div', { class: 'complete-h' }, UI.layer, 'Fusion Complete!');
       const sb = H('div', { class: 'complete-s' }, UI.layer, 'You can now find the area of composite shapes.');
       const tk = H('div', { class: 'takeaways' }, UI.layer,
-        '<div class="takeaway"><span class="ic add">+</span>Add the areas of joined shapes.</div><div class="takeaway"><span class="ic sub">−</span>Subtract the area of removed shapes.</div>');
+        '<div class="takeaway"><span class="ic add">+</span>Add the areas of joined shapes.</div><div class="takeaway"><span class="ic sub">−</span>Subtract the areas of removed shapes.</div>');
       const tks = tk.querySelectorAll('.takeaway');
       gsap.set([hd, sb, plat], { opacity: 0 });
       gsap.set(tks, { opacity: 0 });

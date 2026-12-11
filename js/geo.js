@@ -75,9 +75,15 @@
     S('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: 3, result: 'b' }, f);
     S('feColorMatrix', { in: 'b', type: 'matrix', values: '0 0 0 0 0  0 0 0 0 0.9  0 0 0 0 1  0 0 0 1.6 0', result: 'c' }, f);
     m = S('feMerge', null, f); S('feMergeNode', { in: 'c' }, m); S('feMergeNode', { in: 'SourceGraphic' }, m);
-    // labels written inside a shape: a soft shadow under the letters instead of a dark rim
-    f = S('filter', { id: 'txtShadow', x: '-20%', y: '-40%', width: '140%', height: '180%' }, d);
-    S('feDropShadow', { dx: 0, dy: 1.2, stdDeviation: 1.6, 'flood-color': '#030B22', 'flood-opacity': 0.85 }, f);
+    // labels written inside a shape: a soft dark halo behind the letters (grown a little, then
+    // blurred), so they read on a bright fill without a hard outline
+    f = S('filter', { id: 'txtShadow', x: '-25%', y: '-50%', width: '150%', height: '200%' }, d);
+    S('feMorphology', { in: 'SourceAlpha', operator: 'dilate', radius: 1.2, result: 'grow' }, f);
+    S('feGaussianBlur', { in: 'grow', stdDeviation: 2.2, result: 'soft' }, f);
+    S('feFlood', { 'flood-color': '#050A24', 'flood-opacity': 0.72, result: 'ink' }, f);
+    S('feComposite', { in: 'ink', in2: 'soft', operator: 'in', result: 'halo' }, f);
+    S('feOffset', { in: 'halo', dy: 0.8, result: 'haloDown' }, f);
+    m = S('feMerge', null, f); S('feMergeNode', { in: 'haloDown' }, m); S('feMergeNode', { in: 'SourceGraphic' }, m);
     f = S('filter', { id: 'soft', x: '-40%', y: '-40%', width: '180%', height: '180%' }, d);
     S('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: 10 }, f);
     const pf = S('radialGradient', { id: 'platGrad', cx: '50%', cy: '50%', r: '50%' }, d);

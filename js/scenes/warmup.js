@@ -6,7 +6,7 @@
 
   /* ---------------- Intro (pages 2–3) ---------------- */
   SC.push({
-    id: 'intro', title: 'Warm up',
+    id: 'intro', title: 'Warm-up',
     /* The lesson opens without the panel: Swifty jumps up onto the grass, waves and says hello
        from the bubble, says the next line, hops away, and the panel comes in (js/swifty.js).
        From the next scene on Swifty says everything from the heading. After Play the panel is
@@ -317,7 +317,7 @@
       await G.Flow.guard(tl.then(() => {}));
       await c.wait(G.T.BEAT);
 
-      /* "We have recalled the name and area of different shapes": the names, then the cards */
+      /* "We have recalled the names and areas of different shapes" (clip still says "name"/"area"): the names, then the cards */
       const nod = (els) => G.go(els, { scale: RM ? 1 : 1.06, duration: 0.22, yoyo: true, repeat: 1, stagger: 0.08, ease: 'power2.out' });
       await UI.say('recalled', 'top', { at: [['name', () => nod(row.map((w) => w.name))], ['area', () => nod(row.map((w) => w.card))]] });
 

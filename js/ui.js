@@ -18,31 +18,32 @@
   /* ---------- text ----------
      The heading is a pill beside Swifty (js/swifty.js). Every line Swifty says shows in it, one at
      a time, each replacing the one before: 'top' lines, and 'none' lines too once Swifty is about.
-     The whole line can be read at once: words still to be said are dimmed (not hidden), and
-     each lights up as it is said, so the voice is followed without anyone waiting for it. */
+     A line goes in whole, in its final layout (size, wrapping), and its block fades in once; every
+     word is equally readable from then on and stays put until the lesson changes the line. Words
+     are never hidden, dimmed or moved one by one, and the voice does not reveal them.
+
+     One owner per text block: UI.textFade sets the block's opacity with a CSS transition on the
+     block alone (never on its words, never also by GSAP). It runs in real time, so a paused
+     lesson never leaves a line half-faded. Which line may show is decided by tokens (lineTok
+     here, the bubble's own in js/swifty.js): a line whose token is no longer the latest never
+     touches the block. */
   const settle = (t) => new Promise((r) => { t.eventCallback('onComplete', r); t.eventCallback('onInterrupt', r); });
-  UI.WAIT = { opacity: 0.45, y: 0, scale: 1, filter: 'none' };
-  const SHOW = { opacity: 1, y: 0, scale: 1, ease: 'power2.out' };
-  /* bring in the words one by one across the voice line that is playing now */
-  UI.revealAlong = (ws) => {
-    const a = VO.cur, n = Math.max(1, ws.length);
-    const dur = a && isFinite(a.duration) && a.duration > 0 ? a.duration : n * 0.34 + 0.35;
-    // the voice runs in real time, the tweens on the lesson clock
-    const each = Math.min(0.4, Math.max(0.12, (dur * 0.8) / n)) * G.timeScale;
-    return G.go(ws, { ...SHOW, duration: 0.22, stagger: each });
+  const TXT_IN = 200, TXT_OUT = 90;          // ms: a line fades in, the old one out
+  UI.TXT_IN = TXT_IN / 1000;
+  /* the block's opacity to 1 (on) or 0, over ms (reduced motion: at most 100 ms), after delay ms;
+     resolves when it is done */
+  UI.textFade = (el, on, ms, delay = 0) => {
+    let d = ms != null ? ms : (on ? TXT_IN : TXT_OUT);
+    if (G.reduced) d = Math.min(d, 100);
+    el.style.transition = d || delay ? `opacity ${d}ms ${on ? 'ease-out' : 'ease-in'} ${delay}ms` : 'none';
+    el.style.opacity = on ? '1' : '0';
+    return new Promise((r) => setTimeout(r, d + delay));
   };
-  const lightAll = () => G.go(instrLine.querySelectorAll('.w'), { ...SHOW, duration: 0.22, stagger: 0.06 });
-  /* Cues for a line: each shown word comes in as it is said (times from js/vo_cues.js; without
-     them, spread evenly across the line). Every cue runs a moment before its word, so the word
-     is there as it is heard. */
+  /* the block's opacity at once, with no transition (committed before the next change) */
+  UI.textSet = (el, on) => { el.style.transition = 'none'; el.style.opacity = on ? '1' : '0'; void el.offsetWidth; };
   const LEAD = 0.06;
-  const showWord = (w) => gsap.to(w, { ...SHOW, duration: 0.22, overwrite: true });
-  UI.wordCues = (key, ws) => {
-    const n = ws.length;
-    let ts = VO.shownTimes(key, n);
-    if (!ts) { const d = VO.dur(key); ts = Array.from(ws, (_, i) => (d * 0.85 * i) / Math.max(1, n)); }
-    return Array.from(ws, (w, i) => ({ t: Math.max(0, ts[i] - LEAD), fn: () => showWord(w) }));
-  };
+  /* kept for older calls: words are no longer lit one by one, so there are no word cues */
+  UI.wordCues = () => [];
   /* Scene cues: at = [[phrase, fn], ...] in the order they are said. Each fn runs as its phrase
      is said (a repeated word is looked for after the one before it), and never once its scene
      has ended. */
@@ -63,9 +64,13 @@
      controls start further left (x 1063): the line wraps sooner. */
   const lineMax = () => (document.body.classList.contains('compact') ? 540 : 640);
   function fill(text) {
-    gsap.set(pill, { width: 'auto' });
     instrLine.innerHTML = words(text);
     instrLine.classList.toggle('long', text.length > 50);
+    measure();
+  }
+  /* the line's wrapping and width for the words in it now (again if a font arrives late) */
+  function measure() {
+    gsap.set(pill, { width: 'auto' });
     instrLine.classList.remove('wrap');
     instrLine.style.width = '';
     if (instrLine.scrollWidth > lineMax()) {
@@ -75,18 +80,19 @@
       instrLine.querySelectorAll('.w').forEach((w) => { r = Math.max(r, w.offsetLeft + w.offsetWidth); });
       if (r) instrLine.style.width = Math.ceil(r - instrLine.offsetLeft + 1) + 'px';
     }
-    gsap.set(instrLine.querySelectorAll('.w'), UI.WAIT);
   }
-  /* The pill changes to `text`: the old words go, the pill grows or shrinks to the new line and
-     the new words wait. Resolves true when they can be lit, false if a newer line came first.
+  /* The pill changes to `text`: the old line fades out, the pill grows or shrinks to the new line
+     and the new line fades in, whole. Resolves true when it is in, false if a newer line came first.
      Empty text: the pill fades away but keeps its width, so Swifty stays where it is.
      quick: the old words go faster and it resolves as soon as the new words are in (the pill
      still eases to its new width), so a reply to the child starts at once. */
+  let pillText = null;
+  // a font that arrives after a line was measured: the line is measured again, in place
+  if (document.fonts) document.fonts.addEventListener('loadingdone', () => { if (pillText && !instr.classList.contains('empty')) measure(); });                       // the line in the pill now (null: none)
   async function swapLine(text, mine, instant, quick) {
     const shown = !instr.classList.contains('empty');
-    const old = instrLine.querySelectorAll('.w');
-    gsap.killTweensOf(old);
     if (!text) {
+      pillText = null;
       instr.classList.add('empty');
       gsap.killTweensOf(pill);
       if (shown) gsap.set(pill, { width: pill.offsetWidth });
@@ -95,26 +101,39 @@
       if (mine === lineTok) instrLine.innerHTML = '';
       return mine === lineTok;
     }
-    if (shown && old.length && !instant && !G.reduced) {
-      await settle(gsap.to(old, { opacity: 0, y: -6, duration: quick ? 0.14 : 0.2, stagger: quick ? 0.006 : 0.012, ease: 'power1.in' }));
+    // the same line is up already: it stays as it is (no second fade-in)
+    if (shown && text === pillText && !instant) { UI.textFade(instrLine, true, 0); return mine === lineTok; }
+    if (shown && pillText && !instant) {
+      await UI.textFade(instrLine, false);
       if (mine !== lineTok) return false;
     }
     gsap.killTweensOf(pill);
     const w0 = pill.offsetWidth;
+    UI.textSet(instrLine, false);            // hidden while it is filled and measured
     fill(text);
-    /* the first word is up as the bubble opens or resizes: it is about to be said, and the
-       bubble never stands empty while the clip starts (the rest light as they are said) */
-    const w0el = instrLine.querySelector('.w');
-    if (w0el) gsap.set(w0el, { opacity: 1, y: 0, scale: 1 });
+    pillText = text;
     const w1 = pill.offsetWidth;
     instr.classList.remove('empty');
-    if (instant) { gsap.set(pill, { autoAlpha: 1 }); return true; }
+    if (instant) { gsap.set(pill, { autoAlpha: 1, width: 'auto' }); UI.textSet(instrLine, true); return true; }
+    /* the pill comes in, or takes the new line's width; then the line fades in, once. The
+       lesson waits for this on its own clock (the timeline), so a paused lesson does not go on,
+       but the fade itself never stops half way. */
     const t = gsap.timeline();
-    if (Math.abs(w1 - w0) > 2 && !G.reduced) {
-      t.fromTo(pill, { width: w0 }, { width: w1, duration: 0.4, ease: 'power2.inOut', onComplete: () => gsap.set(pill, { width: 'auto' }) }, 0);
+    let at = 0;
+    if (!shown) {
+      gsap.set(pill, { width: 'auto' });
+      UI.textSet(instrLine, true);           // one fade only: the pill's, with the words in it
+      t.fromTo(pill, { autoAlpha: 0 }, { autoAlpha: 1, duration: UI.TXT_IN, ease: 'power1.out' }, 0);
+    } else {
+      if (Math.abs(w1 - w0) > 2 && !G.reduced) {
+        t.fromTo(pill, { width: w0 }, { width: w1, duration: 0.3, ease: 'power2.inOut', onComplete: () => gsap.set(pill, { width: 'auto' }) }, 0);
+        at = 0.22;                            // the words come in as the pill reaches its width
+      }
+      // real time (the lesson may run faster in tests): the words wait only for the pill's width
+      UI.textFade(instrLine, true, TXT_IN, Math.round((at * 1000) / (G.timeScale || 1)));
+      t.to({}, { duration: UI.TXT_IN }, at);
     }
-    if (!shown) t.fromTo(pill, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.3, ease: 'power1.out' }, 0);
-    if (t.duration() && !quick) await settle(t);
+    if (!quick) await settle(t);
     return mine === lineTok;
   }
   /* the voiced line the pill shows (or showed last): heard is false until it has been said to
@@ -134,9 +153,8 @@
       if (mine !== lineTok) return flush();
     }
     if (!(await G.Flow.guard(swapLine(text, mine)))) return flush();
-    const ws = instrLine.querySelectorAll('.w');
     const line = (pillLine = { key, text, heard: false });
-    if (await G.Flow.guard(VO.play(key, { remember: true, cues: UI.wordCues(key, ws).concat(cues) }))) line.heard = true;
+    if (await G.Flow.guard(VO.play(key, { remember: true, cues }))) line.heard = true;
     return mine === lineTok;                               // still this line's pill
   }
   /* 'none' lines show in the pill as well, unless Swifty is on the grass or at a stage spot */
@@ -149,7 +167,7 @@
     if (text !== UI._instr || o.instant) {
       UI._instr = text;
       const mine = ++lineTok;
-      swapLine(text, mine, o.instant).then((ok) => { if (ok && text) lightAll(); });
+      swapLine(text, mine, o.instant);
     }
     if (sub) UI.sub(sub);
   };
@@ -163,11 +181,11 @@
   };
   UI.narr = (text) => {
     gsap.killTweensOf(narr);
-    if (!text) { gsap.to(narr, { opacity: 0, duration: 0.3, onComplete: () => { narr.innerHTML = ''; narr.classList.remove('on'); } }); return; }
+    if (!text) { const h = narr.innerHTML; UI.textFade(narr, false, 300).then(() => { if (narr.innerHTML === h) { narr.innerHTML = ''; narr.classList.remove('on'); } }); return; }
+    UI.textSet(narr, false);
     narr.innerHTML = words(text);
-    gsap.set(narr, { opacity: 1 });
     narr.classList.add('on');
-    gsap.fromTo(narr.querySelectorAll('.w'), UI.WAIT, { ...SHOW, duration: 0.3, stagger: 0.08 });
+    UI.textFade(narr, true);
   };
   /* Say a voiced line and show it. where: top (Swifty's pill; 'sub' means the same now) | center
      | eq | strip | none (in the pill when Swifty is about, else not shown) | voice (never shown).
@@ -211,12 +229,12 @@
   UI.eq = (html) => {
     gsap.killTweensOf(eqEl);
     eqEl.innerHTML = html;
-    return G.fromTo(eqEl, { opacity: 0, y: 14, scale: 0.94 }, { opacity: 1, y: 0, scale: 1, duration: 0.4, ease: 'back.out(1.5)' });
+    return G.fromTo(eqEl, { opacity: 0 }, { opacity: 1, duration: UI.TXT_IN, ease: 'power1.out' });   // text: one plain fade
   };
   UI.eqHide = () => { gsap.killTweensOf(eqEl); gsap.to(eqEl, { opacity: 0, duration: 0.25 }); };
   UI.strip = (html) => {
     strip.innerHTML = html;
-    return G.fromTo(strip, { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power3.out' });
+    return G.fromTo(strip, { opacity: 0 }, { opacity: 1, duration: UI.TXT_IN, ease: 'power1.out' });   // text: one plain fade
   };
   UI.stripHide = () => gsap.to(strip, { opacity: 0, duration: 0.25 });
 
@@ -305,9 +323,9 @@
       const resay = again && text && line && !line.heard && line.text === text;
       swapLine(text, tok).then((ok) => {
         if (!ok || !text) return;
-        if (!resay) { lightAll(); return; }
+        if (!resay) return;
         pillLine = line;
-        VO.play(line.key, { remember: true, cues: UI.wordCues(line.key, instrLine.querySelectorAll('.w')) })
+        VO.play(line.key, { remember: true })
           .then((full) => { if (full) line.heard = true; });
       });
     };
@@ -326,11 +344,9 @@
     const ws = Array.from(instrLine.querySelectorAll('.w'));
     const nq = text.match(NOT_QUITE);
     if (nq) ws.slice(0, nWords(nq[0])).forEach((w) => w.classList.add('bad'));
-    let at = 0;
     for (const k of keys) {
-      const part = ws.slice(at, (at += nWords(VO.text(k))));
       fb.voice = true;
-      await VO.play(k, { cues: UI.wordCues(k, part) });
+      await VO.play(k);
       if (id !== fb.id) return;            // a newer message, a right answer or a new line came
       fb.voice = false;
     }
@@ -355,9 +371,8 @@
     if (fb.voice) VO.stop(true);
     fb.id++; fb.voice = false;
     instr.classList.remove('fb');
-    const old = instrLine.querySelectorAll('.w');
-    gsap.killTweensOf(old);
-    gsap.to(old, { opacity: 0, y: -6, duration: 0.2, stagger: 0.01, ease: 'power1.in' });
+    UI.textFade(instrLine, false);           // the reply leaves; the line comes back (or a new one)
+    pillText = null;
     fbBack(650);
   }
   /* Replay while a message shows: the line comes back and that is what is said again */

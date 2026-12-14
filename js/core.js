@@ -13,6 +13,14 @@
      line; ?dev=0 or no flag = off. */
   G.dev = qs.has('dev') && !/^(0|false|off|no)$/i.test(qs.get('dev'));
   document.documentElement.classList.toggle('dev', G.dev);
+  /* The text fonts (Outfit, Inter) come from the web with font-display: swap. A line measured
+     before they arrive would get the fallback font's width, then jump when they swap in. The
+     lesson waits for them before its first line, but never more than 1.5 s (slow or offline:
+     it goes on in the fallback font; js/ui.js and js/swifty.js refit the line if they arrive). */
+  G.fontsReady = (document.fonts && document.fonts.load)
+    ? Promise.race([Promise.all(['600 28px Outfit', '700 22px Inter'].map((f) => document.fonts.load(f).catch(() => null))),
+      new Promise((r) => setTimeout(r, 1500))])
+    : Promise.resolve();
   G.autoWrong = G.auto && qs.has('wrong') ? (+qs.get('wrong') || 3600) : 0;   // test: ...after one wrong pick at each answer box (?wrong=ms: the right pick that long after)
   G.reduced = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   G.timeScale = G.fast ? 12 : (parseFloat(qs.get('speed')) || (G.reduced ? 2 : 1));

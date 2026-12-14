@@ -302,44 +302,49 @@
     if (right) gsap.set(bubble, { width: Math.ceil(right + bubble.offsetWidth - txt.clientWidth + 1) });
   };
 
-  /* the first word is up as the bubble opens or resizes: it is about to be said, so the bubble
-     is never seen empty even when the clip is a moment late (the rest light as they are said) */
-  const firstUp = () => { const w = txt.querySelector('.w'); if (w) gsap.set(w, { opacity: 1, y: 0, scale: 1 }); };
-  /* put a line in the bubble, words hidden; opens the bubble or resizes it to the new line */
+  /* Put a line in the bubble: the whole line, in its final layout, every word equally readable.
+     Opening: the bubble fades in (and grows a little, quickly) with the line already in it, the
+     one fade on the bubble. Next line: the old line fades out, the bubble takes the new size,
+     and the new line fades in once (G.UI.textFade: one owner, the text block, real time).
+     lineGen: a line that is no longer the latest never touches the bubble. */
+  let lineGen = 0;
+  // a font that arrives after the line was measured: the bubble fits it again
+  if (document.fonts) document.fonts.addEventListener('loadingdone', () => { if (open) fit(); });
   async function setLine(text) {
+    const gen = ++lineGen;
     if (!open) {
+      G.UI.textSet(txt, true);
       txt.innerHTML = wordsHtml(text);
-      gsap.set(txt.querySelectorAll('.w'), G.UI.WAIT);
-      firstUp();
       fit();
       open = true;
       G.Audio.sfx('pop');
       fromTip();
-      if (G.reduced) gsap.fromTo(bubble, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.4 });
-      else gsap.fromTo(bubble, { autoAlpha: 0, scale: 0.25 }, { autoAlpha: 1, scale: 1, duration: PACE.bubbleOpen, ease: 'back.out(1.6)' });
-      // the voice starts while the bubble settles, so it is never seen empty
+      if (G.reduced) gsap.fromTo(bubble, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.2 });
+      else gsap.fromTo(bubble, { autoAlpha: 0, scale: 0.9 }, { autoAlpha: 1, scale: 1, duration: 0.22, ease: 'power2.out' });
+      // the voice starts as the bubble settles
       return G.wait(PACE.bubbleOpen * 600);
     }
-    const old = txt.querySelectorAll('.w');
-    if (old.length) await G.Flow.guard(done(gsap.to(old, { opacity: 0, y: -8, duration: 0.25, stagger: 0.02, ease: 'power1.in' })));
+    if (txt.childNodes.length) {
+      await G.UI.textFade(txt, false);
+      if (gen !== lineGen || !open) return;
+    }
     const w0 = bubble.offsetWidth, h0 = bubble.offsetHeight;
+    G.UI.textSet(txt, false);                // hidden while it is filled and measured
     txt.innerHTML = wordsHtml(text);
-    gsap.set(txt.querySelectorAll('.w'), G.UI.WAIT);
-    firstUp();
     fit();
     const w1 = bubble.offsetWidth, h1 = bubble.offsetHeight;
     // height grows upwards: the bubble hangs from its bottom edge, where the tail is
     gsap.fromTo(bubble, { width: w0, height: h0 }, { width: w1, height: h1, duration: PACE.swap, ease: 'power2.inOut',
       onComplete: () => gsap.set(bubble, { height: 'auto' }) });
-    // the next line starts while the bubble is still growing, so it is never seen empty
+    // the words come in as the bubble reaches its size (real time: a pause never leaves them faded)
+    G.UI.textFade(txt, true, null, G.reduced ? 0 : Math.round((PACE.swap * 700) / (G.timeScale || 1)));
     return G.wait(PACE.swap * 600);
   }
   /* say a voiced line from the bubble while Swifty plays `mood` */
   async function sayLine(key, mood) {
     await setLine(G.VO.text(key));
     Swifty.hold(mood);
-    // each word comes into the bubble as it is said (js/vo_cues.js)
-    await G.Flow.guard(rawPlay(key, { remember: true, cues: G.UI.wordCues(key, txt.querySelectorAll('.w')) }));
+    await G.Flow.guard(rawPlay(key, { remember: true }));
     Swifty.release();
     await G.Flow.guard(Swifty.settled());
   }
@@ -348,8 +353,9 @@
     open = false;
     G.Audio.sfx('pick');
     fromTip();
-    return done(gsap.to(bubble, G.reduced ? { autoAlpha: 0, duration: 0.3 }
-      : { autoAlpha: 0, scale: 0.3, duration: PACE.bubbleClose, ease: 'back.in(1.4)' }));
+    lineGen++;
+    return done(gsap.to(bubble, G.reduced ? { autoAlpha: 0, duration: 0.2 }
+      : { autoAlpha: 0, scale: 0.92, duration: 0.2, ease: 'power1.in' }));
   }
 
   /* ---------- the lesson panel ---------- */
@@ -472,7 +478,9 @@
       gsap.killTweensOf([root, body, shadow, bubble, slot]);
       gsap.set(bubble, { autoAlpha: 0, width: 'auto', height: 'auto' });
       if (slot) gsap.set(slot, { width: 0 });
+      lineGen++;
       txt.innerHTML = '';
+      G.UI.textSet(txt, true);
       off();
     },
   });

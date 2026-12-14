@@ -353,6 +353,7 @@
         .to('#flash', { opacity: 0, duration: 0.45 }, 0.98);
     }
     await cut;
+    await G.fontsReady;   // already there almost always; at most 1.5 s (js/core.js)
     start.style.display = 'none';
     const q = G.qs.get('scene');
     const i = q ? Math.max(0, SCENES.findIndex((s) => s.id === q)) : 0;

@@ -314,3 +314,39 @@ Checked and **not** a bug: one real-pace frame of the final screen shows a notch
 | Grammar fixes | `warmUp` "warm up" → "warm-up" (and the screen title); `recalled` "the name and area" → "the names and areas"; `whyHint2` → "The pieces differ, but each way fills the whole L-shape."; `takeaway` (and the final screen card) "Subtract the area" → "Subtract the areas". The clips for `recalled` and `takeaway` still say "name/area" and "area": re-record them, then change the cue words at `warmup.js` (`recalled`) to "names" / "areas". | `js/vo_lines.js`, `js/vo_cues.js`, `js/scenes/warmup.js`, `js/scenes/cut.js`, `docs/NARRATION.md`, `README.md` |
 
 Checks after these changes: full lesson 19/19 (38/38, no errors); stress 8/8; maths 238 PASS; overlap scan shows only the 4 known false positives on the formulas screen; screenshots at 1280×720 and 800×450 (compact).
+
+---
+
+# Learning-section round: targeted wrong-answer replies
+
+| Change | What was done | Files |
+|---|---|---|
+| Replies that name the mistake | Each of the 68 wrong options (34 questions) has its own reply, picked from `js/miscon.js` by screen, right answer and option. Examples: perimeter instead of area ("That goes around the edge. Area is the space inside."), path width taken off once ("The path is on both sides. Take its width off twice."), diameter as radius, ½ forgotten, removed part added. No reply gives the answer. The figure highlight, the struck option and the retry are unchanged. 29 new lines in `js/vo_lines.js` (no recorded clip yet; listed in `docs/NARRATION.md`). | `js/miscon.js` (new), `js/ui.js`, `js/vo_lines.js`, `index.html`, `docs/NARRATION.md` |
+
+# Text appearance fix (all screens)
+
+**Causes found (reproduced in the running app):**
+1. Swifty's heading pill and big bubble revealed text one word at a time. Each word was its own animated element: dimmed (45%, from the round above) until a per-word cue lit it as the voice reached it, with a staggered pop. Three owners per word (the dim state, the cue, a "first word up" shortcut) gave the bright/dim mix in "Let's have a quick warm-up." and a pop-in glitch. Without a recorded clip, the words also waited on the browser voice.
+2. The fonts (Outfit, Inter) load from the web with `display=swap`. A line measured before they arrived got the fallback font's width and wrapping, then jumped.
+
+**Fix (shared, not per screen):**
+- One owner per text block: `UI.textFade` / `UI.textSet` (`js/ui.js`) set only the block's opacity with a CSS transition. Words are never hidden, dimmed or moved one by one; the voice no longer reveals them.
+- A line goes in whole and is measured while hidden. Then it fades in once (200 ms, ease-out); the old one fades out first (90 ms). When the pill or bubble first appears, the container's fade is the only fade. The same line again is not faded in a second time.
+- Stale work cannot touch the text: the pill's `lineTok` and the bubble's new `lineGen` tokens. Closing or resetting the bubble retires its token.
+- The fade runs in real time, so pausing never leaves a line half-faded. The lesson still waits on its own clock, so nothing moves on during a pause. Reduced motion: at most 100 ms.
+- Fonts: the lesson waits for them before its first line (`G.fontsReady`, at most 1.5 s), and a line on screen is measured again if a font arrives late.
+- Equation and definition strips (`UI.eq`, `UI.strip`) and the centre narration use the same plain fade, with no scaling or bounce. The big bubble opens with a short fade and a slight grow (no bounce).
+
+**Checks:** a per-frame recorder in the page logs every frame of both bubbles. It checks that words never differ in opacity, that text never changes while visible, and how many times each message fades in.
+
+| Case | Result |
+|---|---|
+| Real pace from Play through the warm-up | 0 problems; each message in once; "Let's have a quick warm-up." at opacity 1 for every word (screenshot) |
+| Pause mid-line | Line stays at opacity 1 |
+| Wrong answers at real pace (area1) | 0 problems; the question returns once after each reply (intended) |
+| Rapid Shift+N / Shift+B with `?dev=1` | 0 problems; no stale line afterwards |
+| 800×450 (compact), reduced motion | 0 problems |
+| Full lesson, fast, right answers and wrong-first | 19/19, no errors (own 38; helped 35 + own 3) |
+| Maths | PASS 239 |
+
+**Not verified:** an initial font load on a slow real network (headless loads them fast), and a real phone or tablet.

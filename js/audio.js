@@ -4,7 +4,7 @@
    music fader; both -> master -> limiter. The music is lowered (ducked) while
    a voice line plays. Effects are built by G.Synth the first time audio starts
    (no sound files); background music is in js/music.js.
-   VO plays assets/vo/<key>.m4a; if a clip is missing it falls back to the
+   VO plays assets/vo_swifty/<key>.mp3 (Swifty take) or assets/vo/<key>.m4a; if a clip is missing it falls back to the
    browser's speech voice, and when muted it holds for reading time so the
    pacing of the lesson is unchanged. */
 (function () {
@@ -242,14 +242,16 @@
      (VO.play). Where fetch cannot be used (file://), the clip's own path is played. */
   const LOADS = 3, queue = [], blobs = {}, fetching = {};
   let loading = 0;
+  /* a line recorded in the Swifty take (its timings say so) plays from assets/vo_swifty/ */
+  const clipUrl = (k) => (CUES[k] && CUES[k].src === 'swifty' ? `assets/vo_swifty/${k}.mp3` : `assets/vo/${k}.m4a`);
   const srcFor = (k) => {
     if (blobs[k]) return Promise.resolve(blobs[k]);
     if (!fetching[k]) {
       loading++;
-      fetching[k] = fetch(`assets/vo/${k}.m4a`)
+      fetching[k] = fetch(clipUrl(k))
         .then((r) => { if (!r.ok) throw new Error(r.status); return r.blob(); })
         .then((b) => (blobs[k] = URL.createObjectURL(b)))
-        .catch(() => `assets/vo/${k}.m4a`)
+        .catch(() => clipUrl(k))
         .finally(() => { loading--; pump(); });
     }
     return fetching[k];

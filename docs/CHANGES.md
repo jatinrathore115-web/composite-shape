@@ -394,3 +394,16 @@ The start screen now uses the thumbnail artwork (`start thumbnail.png`) as its b
   4. Any way you split the shape, the total area stays the same.
   Each card has a small picture. The cards are the text, so the lines are only heard (browser voice: no recordings yet). "Add joined, subtract removed" stays on the completion screen, so it is not repeated. The lesson now has 20 screens.
 - **Dropdowns, every screen:** after a wrong pick, the choice shakes red and is struck out, then the list folds away. When it is opened again, the choices are in a new order (never the order just seen). The struck-out choice stays struck out.
+
+## Swifty voice-over (ElevenLabs take)
+
+- The single ElevenLabs Swifty recording was cut into one clip per line (172 clips) in
+  `assets/vo_swifty/<key>.mp3`. Cuts follow the pauses in the take, checked against Windows speech
+  recognition. The old studio clips in `assets/vo/` are kept and still play for lines that are no longer used.
+- `js/vo_lines.js` now has the revised wording, the same text that was recorded.
+- `js/vo_cues.js` has new timings for those lines, measured from the take and marked
+  `"src":"swifty"`. `js/audio.js` plays those lines from the new folder.
+- Animation cues that waited for a word the new wording dropped now wait for a word it says.
+  Examples: "whole shape" became "total area"; "Triangle / Rectangle / Together" became "30 / 40 / equals";
+  "Join them together" became "Join the two shapes"; "6 rows of 6 unit squares". The definition strips
+  show the new wording ("formed by").

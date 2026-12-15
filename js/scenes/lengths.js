@@ -189,8 +189,8 @@
     })());
     await UI.say('l2height', 'top', { at: [
       ['line', () => loose(draw())],
-      ['bottom', () => ping(yBot + 2)],
-      ['highest point', () => ping(yTop - 2)],
+      ['total height', () => ping(yBot + 2)],
+      ['shape', () => ping(yTop - 2)],
     ] });
     await draw();
     await c.wait(G.T.LOOK * 0.5);
@@ -255,7 +255,7 @@
          like the top's: both 8 cm, both lit in the square's gold */
       await UI.say('l1a', 'top', { at: [
         ['square', () => { only(all, [d8, dL]); loose(B.focus(f, ['sq'], 0.3)); trace(sqOut, 0.7); }],
-        ['equal sides', () => sqTicks.forEach((t, i) => setTimeout(() => B.pop(t), i * 90))],
+        ['equal', () => sqTicks.forEach((t, i) => setTimeout(() => B.pop(t), i * 90))],
         ['this side', () => { B.lit(dL, true, COL.gold); nod(dL.label, 1.18); }],
         ['8', () => { B.lit(d8, true, COL.gold); nod(d8.label, 1.18); }],
       ] });
@@ -331,7 +331,7 @@
       only(all, [d15, d14, dR]);
       // "This dashed line is the radius. Choose its length." The radius is picked out on its name
       const radOn = (on) => { gsap.set(dR.line, { filter: on ? 'url(#edgeGlow)' : 'none' }); gsap.to(dR.line, { strokeWidth: on ? 4 : 2.5, duration: 0.3 }); };
-      await ask(q1, dR, 'l2ask', 'Choose', [['radius', () => { radOn(true); loose(B.pulse(dR.dot, 1)); }]], { f, at: { x: at1.x, y: f.Y(8) - 22 } });
+      await ask(q1, dR, 'l2ask', 'Find', [['radius', () => { radOn(true); loose(B.pulse(dR.dot, 1)); }]], { f, at: { x: at1.x, y: f.Y(8) - 22 } });
       radOn(false);
       /* why: "The radius is half the diameter. 14 ÷ 2 = 7 cm" */
       unlit(d14);
@@ -362,7 +362,7 @@
       const upL = f.inLabel('upl', semi, 6.5, 11.4, '7 cm', 'word-gold', { anchor: 'end' });   // left of the line: the box is on the right
       hide(up, upL);
       await UI.say('l2b', 'top', { at: [
-        ['semicircle', () => { only(all, [d15, dH]); loose(B.focus(f, ['semi'], 0.35)); }],
+        ['radius', () => { only(all, [d15, dH]); loose(B.focus(f, ['semi'], 0.35)); }],
         ['7', () => { loose(B.drawMark(up, 0.5).then(() => B.pop(upL))); }],
         ['15', () => { loose(B.unfocus(f)); B.lit(d15, true, G.EDGE.height); }],
         ['minus 7', () => nod(upL, 1.2)],
@@ -477,8 +477,8 @@
       })());
       await UI.say('l3rect', 'top', { at: [
         // (the bottom's second part is not shown yet: it comes down from the top)
-        ['top', () => { only(all.concat(sq10), [d8, sq10]); loose(B.focus(f, ['rc'], 0.3)); B.lit(d8); nod(d8.label, 1.18); }],
-        ['bottom', () => loose(carry())],
+        ['opposite', () => { only(all.concat(sq10), [d8, sq10]); loose(B.focus(f, ['rc'], 0.3)); B.lit(d8); nod(d8.label, 1.18); }],
+        ['Both', () => loose(carry())],
         ['8', () => { popCaps(2); nod(seg8.label, 1.18); }],
       ] });
       await carry();
@@ -552,7 +552,7 @@
       /* "A composite shape can also be made by removing one shape from another": the hole's
          rim lights on "removing", and what is left lights on "another" */
       await UI.say('defRemove', 'strip', {
-        html: 'A <em>composite shape</em> can also be made by removing one shape from another.',
+        html: 'A <em>composite shape</em> can also be formed by removing one shape from another.',
         at: [
           ['removing', () => G.goFrom(hole, { opacity: 0.3 }, { opacity: 1, duration: 0.35, yoyo: true, repeat: 1 })],
           ['another', () => G.go(frame.stroke, { opacity: 1, duration: 0.35, yoyo: true, repeat: 1 })],
@@ -602,7 +602,7 @@
       await UI.say('l4a', 'top', { at: [
         ['path', () => only(all, [d20, pw, pwl, dIL])],
         ['2', () => nod(pwl, 1.2)],
-        ['both sides', () => G.go(bandsLR, { opacity: 1, duration: 0.4, stagger: 0.3 })],
+        ['each side', () => G.go(bandsLR, { opacity: 1, duration: 0.4, stagger: 0.3 })],
         ['20', () => B.lit(d20)],
         ['minus 2', () => flash(bandsLR[0])],
         ['minus 2', () => flash(bandsLR[1])],
@@ -623,7 +623,7 @@
       /* why: "Remove the path at the top and bottom. 14 − 2 − 2 = 10 m" */
       unlit(d14);
       await UI.say('l4b', 'top', { at: [
-        ['Remove', () => only(all, [d14, pw, pwl, dIW])],
+        ['Subtract', () => only(all, [d14, pw, pwl, dIW])],
         ['top', () => G.go(bandsTB[0], { opacity: 1, duration: 0.4 })],
         ['bottom', () => G.go(bandsTB[1], { opacity: 1, duration: 0.4 })],
         ['14', () => B.lit(d14)],
@@ -720,7 +720,7 @@
       il.style.fill = COL.ok;
       hide(rl, il);
       await UI.say('l5b', 'top', { at: [
-        ['ring', () => { only(all, [t4, t4l, rO]); trace(ringSeg, 0.4); B.pop(rl); }],
+        ["ring's", () => { only(all, [t4, t4l, rO]); trace(ringSeg, 0.4); B.pop(rl); }],
         ['14', () => nod(q1.label, 1.18)],
         ['minus 4', () => { nod(rl, 1.25); nod(t4l, 1.2); }],
         ['10', () => { trace(inSeg, 0.5); B.pop(il); nod(q2.label, 1.18); }],

@@ -285,7 +285,7 @@
 
       /* "We have recalled the names and areas of different shapes" (clip still says "name"/"area"): the names, then the cards */
       const nod = (els) => G.go(els, { scale: RM ? 1 : 1.06, duration: 0.22, yoyo: true, repeat: 1, stagger: 0.08, ease: 'power2.out' });
-      await UI.say('recalled', 'top', { at: [['name', () => nod(row.map((w) => w.name))], ['area', () => nod(row.map((w) => w.card))]] });
+      await UI.say('recalled', 'top', { at: [['names', () => nod(row.map((w) => w.name))], ['area', () => nod(row.map((w) => w.card))]] });
 
       /* on to the next screen: the one Continue button (the top bar's Next is not hinted as
          well, so there is one clear way on) */
@@ -406,12 +406,12 @@
       // on "together" the sides flash twice, then keep breathing until the shapes are joined
       const blink = () => G.goFrom([eS, eR], { opacity: 0 }, { opacity: 1, duration: 0.3, yoyo: true, repeat: 3, ease: 'power1.inOut' }).then(guideOn, guideOn);
       G.Flow.onEnd(() => { joined = true; guide(false); });
-      await Promise.race([dragged, UI.say('joinThem', 'top', { at: [['together', blink]] })]);
+      await Promise.race([dragged, UI.say('joinThem', 'top', { at: [['shapes', blink]] })]);
       /* "Drag the purple rectangle to the square": the rectangle lights on "purple rectangle",
          and on "square" the hand shows the move */
       if (!joined) {
         const lightRect = () => G.go(pr.stroke, { opacity: 1, duration: 0.3, yoyo: true, repeat: 1 });
-        loose(UI.say('joinHint', 'top', { at: [['purple rectangle', lightRect], ['square', () => { if (!joined) showDrag(); }]] }));
+        loose(UI.say('joinHint', 'top', { at: [['rectangle', lightRect], ['square', () => { if (!joined) showDrag(); }]] }));
       }
       await dragged;
 
@@ -445,7 +445,7 @@
       /* "...made by joining two or more simple shapes": on "simple shapes" the two shapes show
          again in their own colours, with the line where they were joined */
       await UI.say('defJoin', 'strip', {
-        html: 'A <em>composite shape</em> is a shape made by joining two or more simple shapes.',
+        html: 'A <em>composite shape</em> is formed by joining two or more simple shapes.',
         at: [['simple shapes', () => loose(G.splitColours(L))]],
       });
       await UI.next();

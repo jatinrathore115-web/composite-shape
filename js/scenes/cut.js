@@ -400,15 +400,16 @@
             G.goFrom(r, { opacity: 0 }, { opacity: 1, duration: 0.2, delay: j * 0.18 });
             G.goFrom(nums[j], { opacity: 0 }, { opacity: 1, duration: 0.2, delay: j * 0.18 });
           })],
-          ['square units', () => {
+          ['unit squares', () => {
             G.go(rows.slice(1), { opacity: 0.25, duration: 0.3 });
             cells.forEach((q, i) => G.goFrom(q, { opacity: 0 }, { opacity: 1, duration: 0.18, delay: i * 0.14 }));
+            // every row back once the first row's squares are in
+            G.go(rows, { opacity: 1, duration: 0.3, delay: cells.length * 0.14 + 0.2 });
           }],
-          ['each row', () => G.go(rows, { opacity: 1, duration: 0.3 })],
         ] });
         await c.wait(G.T.SHORT);
         await UI.say('sqTimes', 'top', { at: [
-          ['multiplied', () => G.go(cells, { opacity: 0, duration: 0.3 })],
+          ['times', () => G.go(cells, { opacity: 0, duration: 0.3 })],
           ['36', () => { G.Audio.sfx('equal'); [ans, calc].forEach((e) => G.goFrom(e, { scale: 1 }, { scale: 1.12, duration: 0.22, yoyo: true, repeat: 1, transformOrigin: '0% 50%' })); }],
         ] });
         await c.wait(G.T.BEAT);
@@ -493,7 +494,7 @@
         });
       };
       await UI.say('bothSame', 'top', { at: [
-        ['Both ways', () => { totL.classList.add('glow'); totR.classList.add('glow'); }],
+        ['Both methods', () => { totL.classList.add('glow'); totR.classList.add('glow'); }],
         ['same', () => {
           G.Audio.sfx('equal');
           [totL, totR].forEach((t) => t.querySelector('.res').classList.add('c-ok'));
@@ -547,8 +548,7 @@
       await UI.say('finalNote', 'top', { at: [
         ['top', () => { gsap.set(top, { opacity: 1 }); loose(B.draw(top, 0.6)); }],
         ['diameter', () => G.goFrom(top, { opacity: 1 }, { opacity: 0.35, duration: 0.25, yoyo: true, repeat: 1 })],
-        ['semicircle', () => glowPart(semi)],
-        ['Use', () => loose(p.showNote())],
+        ['semicircle', () => { glowPart(semi); loose(p.showNote()); }],
       ] });
       await c.wait(G.T.SHORT);
       /* "Opposite sides of a parallelogram are equal, so the top is also 14 cm": the base lights
@@ -600,7 +600,7 @@
 
       /* 4. the whole shape: "140 + 77 = 217 cm²", each area flying down from its answer; on
          "217" the semicircle settles onto the parallelogram and the shape becomes one */
-      const r3 = await K.ask(c, p, 'qWhole', [['whole shape', () => {
+      const r3 = await K.ask(c, p, 'qWhole', [['total area', () => {
         loose(B.unfocus(f));
         G.go([h.g, hl], { opacity: 1, duration: 0.3 });
         G.go([rad.g, rl], { opacity: 0, duration: 0.3 });
@@ -705,7 +705,7 @@
         loose(G.outlineGlow(fp, COL.gold));
       };
       await c.wait(400);
-      await UI.say('complete', 'voice', { at: [['You', showIn(sb)]] });
+      await UI.say('complete', 'voice', { at: [['Complete', showIn(sb)]] });
       await c.wait(G.T.SHORT);
       await UI.say('takeaway', 'voice', { at: [
         ['Add', () => { showIn(tks[0])(); light(tks[0])(); joins(); }],

@@ -159,7 +159,7 @@
       await c.wait(G.T.BEAT);
 
       /* the whole shape: both parts light again on "whole shape" */
-      const r3 = await ask(c, p, 'qWhole', [['whole shape', () => { loose(B.unfocus(f)); only(dims); loose(G.outlineGlow(f)); }]],
+      const r3 = await ask(c, p, 'qWhole', [['total area', () => { loose(B.unfocus(f)); only(dims); loose(G.outlineGlow(f)); }]],
         'The area of the <em class="c-cyan">whole shape</em> is', { options: ['144 cm²', '60 cm²', '124 cm²'], answer: '124 cm²', skill: 'combine', hints: ['hAdd'] });
       /* "64 + 60 = 124 cm²" */
       const sum = sumRow(r3, ['64', '+', '60'], ['c-blue', 'c-purple']);
@@ -223,7 +223,7 @@
       await c.wait(G.T.BEAT);
 
       /* the whole shape */
-      const r3 = await ask(c, p, 'qWhole', [['whole shape', () => { loose(B.unfocus(f)); only(dims); loose(G.outlineGlow(f)); }]],
+      const r3 = await ask(c, p, 'qWhole', [['total area', () => { loose(B.unfocus(f)); only(dims); loose(G.outlineGlow(f)); }]],
         'The area of the <em class="c-cyan">whole shape</em> is', { options: ['266 cm²', '210 cm²', '189 cm²'], answer: '189 cm²', skill: 'combine', hints: ['hAdd'] });
       /* "77 + 112 = 189 cm²": on "189" the two parts settle together */
       const sum = sumRow(r3, ['77', '+', '112'], ['c-mango', 'c-blue']);
@@ -300,17 +300,14 @@
       /* the whole shape: "Triangle, 30. Square, 100. Rectangle, 40. Together, 170 square
          centimeters." Each area flies down from its answer as it is said, with its part lit;
          on "Together" the parts light as one, and on "170" the shape becomes one */
-      const r4 = await ask(c, p, 'qWhole', [['whole shape', () => { loose(B.unfocus(f)); only(dims); loose(G.outlineGlow(f)); }]],
+      const r4 = await ask(c, p, 'qWhole', [['total area', () => { loose(B.unfocus(f)); only(dims); loose(G.outlineGlow(f)); }]],
         'The area of the <em class="c-cyan">whole shape</em> is', { options: ['170 cm²', '200 cm²', '288 cm²'], answer: '170 cm²', skill: 'combine', hints: ['hAdd3', 'h3b'] });
       const sum = sumRow(r4, ['30', '+', '100', '+', '40'], ['c-sun', 'c-blue', 'c-coral']);
       await UI.say('a3done', 'top', { at: [
-        ['Triangle', () => loose(B.focus(f, ['tri'], 0.35))],
-        ['30', () => { sum.take(0, r1.box); glowPart(tri); }],
-        ['Square', () => loose(B.focus(f, ['sq'], 0.35))],
-        ['100', () => { sum.take(1, r2.box); glowPart(sq); }],
-        ['Rectangle', () => loose(B.focus(f, ['rc'], 0.35))],
-        ['40', () => { sum.take(2, r3.box); glowPart(rc); }],
-        ['Together', () => loose(B.unfocus(f))],
+        ['30', () => { loose(B.focus(f, ['tri'], 0.35)); sum.take(0, r1.box); glowPart(tri); }],
+        ['100', () => { loose(B.focus(f, ['sq'], 0.35)); sum.take(1, r2.box); glowPart(sq); }],
+        ['40', () => { loose(B.focus(f, ['rc'], 0.35)); sum.take(2, r3.box); glowPart(rc); }],
+        ['equals', () => loose(B.unfocus(f))],
         ['170', () => loose(sum.landed().then(() => fuse(f)))],
       ] });
       await c.wait(G.T.BEAT);
@@ -344,7 +341,7 @@
       /* the big rectangle = path + lawn: on "big rectangle" the lawn takes the path's colour,
          its edge is dashed in and the big outline glows */
       const bigOutline = G.S('path', { d: f.rect(0, 0, 20, 14), class: 'fig-outline', opacity: 0 }, f.gMarks);
-      const r1 = await ask(c, p, 'qBigRect', [['big rectangle', () => {
+      const r1 = await ask(c, p, 'qBigRect', [['outer rectangle', () => {
         loose(B.tint(lawn, 'blue', 0.5, 0.55));
         gsap.set(dash, { opacity: 1 }); loose(B.draw(dash, 0.6));
         G.go(f.outlineEl, { opacity: 0.35, duration: 0.4 });
@@ -356,7 +353,7 @@
       await c.wait(G.T.BEAT);
 
       /* the smaller rectangle = the lawn */
-      const r2 = await ask(c, p, 'qSmallRect', [['smaller rectangle', () => {
+      const r2 = await ask(c, p, 'qSmallRect', [['inner rectangle', () => {
         loose(B.focus(f, ['lawn'], 0.25)); loose(B.tint(lawn, 'purple', 0.5));
         only(dims, [dIL, dIW]); B.lit(dIL); B.lit(dIW);
       }]], 'The area of the <em class="c-purple">smaller rectangle</em> is', { options: ['52 m²', '160 m²', '26 m²'], answer: '160 m²', hints: ['hRect'] });
@@ -375,7 +372,7 @@
           r2.lbl.innerHTML = 'The area of the <em class="c-purple">lawn</em> is';
           G.goFrom(r2.lbl, { opacity: 0.2 }, { opacity: 1, duration: 0.4 });
         }],
-        ['Take it away', out.ready],
+        ['total area', out.ready],
       ] })]);
       await out.done();
       only(left);
@@ -432,7 +429,7 @@
 
       /* the big circle: on "big circle" the small circle takes the ring's colour, its edge is
          dashed in, and the big radius lights */
-      const r1 = await ask(c, p, 'qBigCircle', [['big circle', () => {
+      const r1 = await ask(c, p, 'qBigCircle', [['outer circle', () => {
         loose(B.tint(disc, 'blue', 0.5, 0.55));
         G.go(f.outlineEl, { opacity: 0.35, duration: 0.4 });
         gsap.set(dash, { opacity: 1 }); loose(B.draw(dash, 0.7));
@@ -443,7 +440,7 @@
       await c.wait(G.T.BEAT);
 
       /* the small circle */
-      const r2 = await ask(c, p, 'qSmallCircle', [['small circle', () => {
+      const r2 = await ask(c, p, 'qSmallCircle', [['inner circle', () => {
         loose(B.focus(f, ['disc'], 0.25)); loose(B.tint(disc, 'purple', 0.5));
         only(marks, [rI, rIl]);
       }]], 'The area of the <em class="c-purple">small circle</em> is', { options: ['62.8 cm²', '314 cm²', '31.4 cm²'], answer: '314 cm²', hints: ['hCircle'] });
@@ -454,7 +451,7 @@
          (pull it clear, or tap it); what is left is the ring. */
       const out = takeOut(disc, 'Take the small circle out', () => { G.go([rI.g, rIl], { opacity: 0, duration: 0.3 }); G.go(dash, { opacity: 0, duration: 0.3 }); });
       await Promise.race([out.p, UI.say('liftDisc', 'top', { at: [
-        ['Take', () => { loose(B.unfocus(f)); only([rO, rOl, t4, t4l]); out.ready(); }],
+        ['Subtract', () => { loose(B.unfocus(f)); only([rO, rOl, t4, t4l]); out.ready(); }],
       ] })]);
       await out.done();
       G.go(f.outlineEl, { opacity: 1, duration: 0.3 });

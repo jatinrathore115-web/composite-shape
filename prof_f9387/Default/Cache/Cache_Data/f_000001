@@ -1,0 +1,739 @@
+/* ==========================================================
+   SHAPE FUSION — Area of Composite Shapes
+   Design system + layout (logical canvas 1280 × 720)
+   ========================================================== */
+:root {
+  --bg0: #07132F;
+  --bg1: #0D2248;
+  --amb: #173C76;
+  --panel: #10274B;
+  --cyanB: #46DCFF;
+  --cyan: #00E5FF;
+  --blue: #218DE8;
+  --purple: #7952E8;
+  --gold: #FFBE45;
+  --text: #F2F8FF;
+  --text2: #A9C4E4;
+  --ok: #42DDA4;
+  --bad: #FF6978;
+  --off: #354969;
+
+  --fTitle: 'Outfit', 'Sora', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+  --fMath: 'Inter', 'Nunito Sans', 'Segoe UI', system-ui, sans-serif;
+
+  --r-card: 14px;
+  --ease-out: cubic-bezier(.22, .9, .3, 1);
+}
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; height: 100%; overflow: hidden;
+  background: var(--bg0);
+  color: var(--text);
+  font-family: var(--fMath);
+  -webkit-font-smoothing: antialiased;
+  user-select: none; -webkit-user-select: none;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+button { font: inherit; color: inherit; }
+button:focus { outline: none; }
+button:focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px; }
+
+#viewport { position: fixed; inset: 0; background: radial-gradient(120% 120% at 50% 40%, #241458, #0E0828); }
+#stage {
+  position: absolute; left: 0; top: 0;
+  width: 1280px; height: 720px;
+  transform-origin: 0 0;
+  overflow: hidden;
+  background: #1A0F45;
+}
+
+/* ---------------- Background (scene artwork + overlay panel) ----------------
+   The artwork fills the stage. The lesson sits on a frosted panel over it, so
+   the scene stays visible around and through the panel while the shapes, text
+   and controls keep a calm, even, high-contrast surface. */
+#bg { position: absolute; inset: 0; overflow: hidden; background: #1A0F45; }
+#bg .art { position: absolute; inset: -2%;
+  background: url(../assets/background.jpg) center / cover no-repeat;
+  will-change: transform; }
+/* keeps the top bar legible over the sky and branches */
+#bg .scrim { position: absolute; inset: 0;
+  background:
+    linear-gradient(180deg, rgba(10,6,32,.55) 0, rgba(10,6,32,0) 96px),
+    radial-gradient(120% 90% at 50% 50%, rgba(10,6,32,0) 60%, rgba(10,6,32,.35) 100%); }
+
+/* centred on the stage: the same 16 px margin on every side */
+#panel { position: absolute; inset: 16px; border-radius: 28px; overflow: hidden;
+  background:
+    radial-gradient(70% 60% at 50% 45%, rgba(14,9,44,.30), rgba(14,9,44,0) 75%),
+    linear-gradient(180deg, rgba(24,14,66,.66) 0%, rgba(18,11,54,.70) 60%, rgba(12,10,40,.76) 100%);
+  -webkit-backdrop-filter: blur(4px) saturate(115%);
+          backdrop-filter: blur(4px) saturate(115%);
+  border: 1.5px solid rgba(178,150,255,.38);
+  box-shadow:
+    0 24px 60px rgba(6,3,20,.55),
+    0 0 0 6px rgba(121,82,232,.10),
+    inset 0 1px 0 rgba(255,255,255,.10),
+    inset 0 0 90px rgba(121,82,232,.14); }
+/* soft light along the top edge of the panel */
+#panel .sheen { position: absolute; left: 8%; right: 8%; top: 0; height: 1.5px;
+  background: linear-gradient(90deg, transparent, rgba(200,180,255,.75), transparent); }
+/* Background life (js/bg_life.js): zombies and bats on a canvas in artwork pixels, under a
+   cut-out of the hedge (assets/bg/hedge.png) that hides the zombies' legs */
+#bg .life { position: absolute; left: 0; top: 0; width: 1672px; height: 941px; transform-origin: 0 0; pointer-events: none; }
+#bg .life canvas { position: absolute; left: 0; top: 0; width: 1672px; height: 760px; }
+#bg .life .hedge { position: absolute; left: 0; top: 560px; width: 1672px; height: 185px; }
+/* a faint copy of the creatures over the panel, behind the lesson (opacity: GHOST in js/bg_life.js) */
+#panel .life-ghost { position: absolute; left: 0; top: 0; width: 1672px; height: 760px; transform-origin: 0 0; pointer-events: none; }
+/* The wind (js/bg_scenery.js): the clouds, trees and grass, cut out of the artwork, drawn on a
+   canvas in artwork pixels over assets/bg/plate.jpg and under the bats and zombies */
+#bg .scenery { position: absolute; left: 0; top: 0; width: 1672px; height: 941px; transform-origin: 0 0; pointer-events: none; }
+#bg .scenery canvas { position: absolute; left: 0; top: 0; width: 1672px; height: 941px; }
+
+/* ---------------- World ---------------- */
+#world { position: absolute; inset: 0; transform-origin: 0 0; will-change: transform; }
+#board { position: absolute; left: 0; top: 0; overflow: visible; }
+#anchors { position: absolute; inset: 0; pointer-events: none; }
+#anchors > * { pointer-events: auto; }
+
+/* SVG figure styling */
+.fig-outline { stroke: var(--cyanB); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; fill: none; }
+.part-fill { stroke: none; }
+.part-stroke { fill: none; stroke-width: 3.5; stroke-linejoin: round; opacity: 0; }
+.div-line { stroke: var(--cyanB); stroke-width: 2.5; stroke-dasharray: 9 7; fill: none; stroke-linecap: round; }
+.cut-line { stroke: var(--gold); stroke-width: 3; stroke-dasharray: 12 8; fill: none; stroke-linecap: round; }
+.dim line, .dim path { stroke: var(--text2); stroke-width: 1.8; fill: none; }
+.dim .ext { stroke: rgba(169,196,228,.55); stroke-width: 1.4; }
+.dim.gold line.arrow { stroke: var(--gold); }
+.dim-label, .fig-label {
+  font: 700 24px var(--fMath); fill: var(--text);
+  /* a slim halo, not an outline: light text on the dark stage needs no border to read, only a
+     thin, soft knock-out where it crosses a line (about 1.2 px, half-transparent) */
+  paint-order: stroke; stroke: rgba(9,8,34,.5); stroke-width: 2.4px; stroke-linejoin: round;
+  dominant-baseline: central;
+}
+.dim.gold .dim-label { fill: var(--gold); }
+.dim.ok .dim-label { fill: var(--ok); }
+/* a length written beside its side: the side's highlight when the length is talked about
+   (Beat.lit): twice the outline's weight, in the side's colour, with a soft glow. (.dim path
+   above sets every dimension line to 1.8 px, so this needs the more specific selector.) */
+.dim path.dim-edge { fill: none; stroke-width: 6; stroke-linecap: round; filter: url(#edgeGlow); }
+/* a side whose length is still to be found: dashed in gold, its "?" beside it */
+.dim path.dim-ask { fill: none; stroke: var(--gold); stroke-width: 3.5; stroke-dasharray: 8 7; stroke-linecap: round; }
+/* a missing length, until its answer box comes */
+.dim.blank .dim-label { fill: var(--gold); }
+.fig-label.sm { font-size: 20px; }
+.fig-label.name { font: 700 20px var(--fTitle); }
+.fig-label.area { font: 800 24px var(--fMath); }
+.fig-label.word-cyan { fill: var(--cyan); }
+.fig-label.word-gold { fill: var(--gold); }
+/* a label written inside a shape (Fig.inLabel), often white or gold on a bright fill (yellow,
+   mint, coral...): a fine rim for the letter edges and a soft dark halo behind them (#txtShadow,
+   js/geo.js) give the contrast, so no heavy outline is needed */
+.fig-label.in { stroke: rgba(6,10,36,.6); stroke-width: 2px; filter: url(#txtShadow); }
+/* A height: fine short dashes (the textbook mark for a perpendicular height). A radius: longer
+   dashes. Both sit on one soft, continuous dark track (.mark-under) that keeps them clear on a
+   bright fill: a dark ring round every dot made the line read as a heavy chain. */
+.dot-line { stroke-width: 2.25; stroke-dasharray: 5 4; stroke-linecap: butt; fill: none; }
+.dot-line.dash { stroke-width: 2.5; stroke-dasharray: 9 6; stroke-linecap: butt; }
+.mark-under { stroke: #0A0C2E; stroke-opacity: .38; stroke-width: 5; stroke-linecap: round; fill: none; pointer-events: none; }
+.hl-edge { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.tick { stroke: var(--gold); stroke-width: 3; stroke-linecap: round; }
+.ra { fill: none; stroke: var(--gold); stroke-width: 2; }
+/* marks drawn over a shape keep a slim dark casing, so they stay clear on every fill (geo.js #casing) */
+.ra, .tick, .div-line, .hl-edge, .cut-line, .seg-cap { filter: url(#casing); }
+.cut-point .halo { fill: rgba(255,190,69,.28); }
+.cut-point .core { fill: var(--gold); stroke: #FFF2CF; stroke-width: 2; }
+.cut-point.pulse .halo { animation: haloPulse 1.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.cut-point.hot .halo { fill: rgba(255,190,69,.55); }
+@keyframes haloPulse { 0%,100% { transform: scale(.8); opacity: .55 } 50% { transform: scale(1.25); opacity: 1 } }
+.laser { stroke: #E9FDFF; stroke-width: 3; stroke-linecap: round; fill: none; filter: url(#laserGlow); }
+.tap-target { cursor: pointer; }
+/* a piece waiting to be tapped: its rim glows in its own ink, breathes a few times and then
+   stays lit (so it reads as tappable on a touch screen too) */
+.part.tap-target .part-stroke { animation: tapRim 1.6s ease-in-out 3 forwards; }
+@keyframes tapRim { 0%,100% { opacity: .85 } 50% { opacity: .3 } }
+/* pieces that pulse when tapped (two-ways screen): a pointer, and the rim shows on keyboard focus */
+.part.tappable { cursor: pointer; outline: none; }
+.part.tappable:focus-visible .part-stroke { opacity: 1 !important; }
+.drag-target { cursor: grab; }
+.drag-target:active { cursor: grabbing; }
+
+/* ---------------- HUD ---------------- */
+#hud { position: absolute; inset: 0; pointer-events: none; }
+#hud > * { pointer-events: auto; }
+#topbar { position: absolute; left: 0; right: 0; top: 0; height: 0; pointer-events: none; }
+#topbar > * { pointer-events: auto; }
+/* The header is one row on one centre line (--hdr-mid): Back / Next and the screen count on the
+   left, Swifty and the pill in the middle, the controls on the right. The line sits low enough
+   that the tallest thing on it, Swifty, has clear air under the panel's top edge (y 16): the
+   buttons are 28 px below it, Swifty's tuft about 18 px. Change --hdr-mid to move the whole row. */
+#stage { --hdr-mid: 66px; }
+/* Back / Next, the screen count, Replay, Pause and Settings are developer tools: shown only with
+   ?dev=1 in the URL (html.dev, js/core.js). Without them the header is Swifty and the pill alone. */
+html:not(.dev) .nav-group, html:not(.dev) #ctrls, html:not(.dev) #setPop { display: none !important; }
+/* Back / Next: side by side in the panel's top-left corner, 16 px in from its left edge */
+.nav-group { position: absolute; left: 32px; top: calc(var(--hdr-mid) - 22px); display: flex; gap: 8px; }
+.nav-btn { height: 44px; display: flex; align-items: center; gap: 4px; border-radius: 12px;
+  border: 1.5px solid rgba(70,220,255,.35); background: rgba(16,39,75,.7); color: var(--text);
+  font: 600 17px var(--fTitle); letter-spacing: .02em; cursor: pointer; transition: transform .15s, border-color .15s, background .15s, opacity .2s; }
+.nav-btn.back { padding: 0 16px 0 10px; }
+.nav-btn.next { padding: 0 10px 0 16px; }
+.nav-btn svg { width: 20px; height: 20px; fill: none; stroke: var(--text); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.nav-btn:hover { border-color: var(--cyanB); background: rgba(16,39,75,1); }
+.nav-btn:active { transform: scale(.94); }
+.nav-btn[disabled] { opacity: .3; pointer-events: none; }
+/* the screen count after Next, e.g. 3/19: plain text, not a button, on the buttons' line;
+   tabular figures so the count keeps its width as it turns over */
+.nav-count { height: 44px; display: flex; align-items: center; padding: 0 0 0 4px; white-space: nowrap;
+  font: 600 17px var(--fTitle); letter-spacing: .02em; font-variant-numeric: tabular-nums; color: rgba(255,255,255,.55); }
+.nav-count .cur { font-weight: inherit; color: var(--text); }
+.nav-count [aria-hidden] { margin: 0 1px; }
+
+/* The heading (js/ui.js): Swifty in the slot on the left (js/swifty.js) and the line Swifty
+   is saying in a pill beside it, its tail pointing back at Swifty. The pair is centred on the
+   line's width. Everything is said in the pill, one line at a time; there is no second line
+   under it. A reply to a wrong answer ("Not quite. ...") is said there too: the rim turns
+   coral while it shows (#instr.fb, js/ui.js) and "Not quite." is coral. */
+/* The heading shares the top row with Back / Next and the screen count (.nav-group, which ends
+   at x 284 with "19/19"). It is centred on the stage and kept clear of them: the box is symmetric
+   about the centre with the group outside it, and a line too wide for it starts at its left edge
+   and runs on to the right (safe center); the widest line then ends at x 1254, inside the panel. */
+/* (with the dev tools: kept clear of them, .dev #instr below; without them it has the width of the panel) */
+.dev #instr { left: 300px; right: 300px; }
+/* Vertically the pill (50 px tall, 4 px down in its box) is centred on the header line. */
+#instr { position: absolute; left: 60px; right: 60px; top: calc(var(--hdr-mid) - 29px); height: 84px; pointer-events: none; }
+#instr .row { display: flex; justify-content: safe center; align-items: flex-start; }
+#instr .sw-slot { position: relative; flex: 0 0 auto; width: 0; height: 80px; }
+#instr .col { position: relative; flex: 0 0 auto; min-width: 0; margin-top: 4px; }
+#instr .say { --rim: var(--cyanB); position: relative; padding: 5px 22px 6px; border: 2.5px solid var(--rim); border-radius: 16px;
+  background: linear-gradient(180deg, #16376A 0%, #0E2550 100%);
+  box-shadow: inset 0 0 0 1px rgba(0,229,255,.16), 0 0 14px 1px rgba(70,220,255,.38), 0 8px 20px rgba(6,3,20,.45);
+  transform-origin: 0% 50%; transition: border-color .35s ease, box-shadow .35s ease; }
+#instr.fb .say { --rim: #FF8593;
+  box-shadow: inset 0 0 0 1px rgba(255,133,147,.18), 0 0 16px 2px rgba(255,105,120,.36), 0 8px 20px rgba(6,3,20,.45); }
+/* the tail, pointing left at Swifty: a triangle in the rim's colour, and over it the same
+   triangle in the pill's fill, nudged right so an even rim shows on its two slanted sides */
+#instr .say::before, #instr .say::after { content: ''; position: absolute; top: 50%; transform: translateY(-50%);
+  clip-path: polygon(0 50%, 100% 0, 100% 100%); pointer-events: none; }
+#instr .say::before { left: -13px; width: 13px; height: 19px; background-color: var(--rim); transition: background-color .35s ease; }
+/* the tail's fill is the pill's own gradient, sized to the pill's 46 px padding box and centred
+   on it like the tail is, so where the tail cuts into the pill there is no seam */
+#instr .say::after { left: calc(-13px + 2.5px * 1.75); width: calc(13px + 2.5px * 1.25); height: calc(19px + 2.5px * 1.736);
+  background: linear-gradient(180deg, #16376A 0%, #0E2550 100%) center / 100% 46px no-repeat; }
+#instr:not(.has-swifty) .say::before, #instr:not(.has-swifty) .say::after { display: none; }
+#instr .line { font: 600 28px/1.25 var(--fTitle); color: var(--text); letter-spacing: .005em; white-space: nowrap; min-height: 35px; }
+#instr .line.long { font-size: 24px; line-height: 35px; }
+#instr .line .w { display: inline-block; white-space: pre; }
+#instr .line em { font-style: normal; color: var(--gold); }
+#instr .line .w.bad { color: #FF8593; }
+#instr .sub { display: none; }
+
+#narr { position: absolute; left: 0; right: 0; top: 300px; text-align: center; font: 600 46px/1.25 var(--fTitle); color: var(--text); pointer-events: none; text-shadow: 0 4px 30px rgba(0,0,0,.5); }
+#narr .w { display: inline-block; white-space: pre; }
+#narr::after { content: ''; display: block; width: 120px; height: 2px; margin: 22px auto 0; background: linear-gradient(90deg, transparent, var(--cyanB), transparent); opacity: var(--rule, 0); transition: opacity .5s; }
+#narr.on { --rule: .9; }
+
+#layer { position: absolute; inset: 0; pointer-events: none; }
+#layer > * { pointer-events: auto; }
+#layer .passive { pointer-events: none; }
+
+/* Equation chip */
+#eq { position: absolute; left: 50%; top: 630px; transform: translateX(-50%); padding: 12px 26px; border-radius: 14px; background: rgba(16,39,75,.88); border: 1.5px solid rgba(255,190,69,.55); font: 700 26px var(--fMath); color: var(--text); white-space: nowrap; opacity: 0; pointer-events: none; box-shadow: 0 0 24px rgba(255,190,69,.12); }
+#eq .g { color: var(--gold); }
+#eq .c { color: var(--cyan); }
+#eq .k { color: var(--ok); }
+#eq .p { color: #B9A2FF; }
+
+/* Definition strip */
+#strip { position: absolute; left: 50%; top: 612px; transform: translateX(-50%); max-width: 1040px; padding: 14px 30px; border-radius: 14px; text-align: center;
+  background: linear-gradient(90deg, rgba(16,39,75,.0), rgba(16,39,75,.92) 12%, rgba(16,39,75,.92) 88%, rgba(16,39,75,0));
+  border-top: 1px solid rgba(70,220,255,.35); border-bottom: 1px solid rgba(70,220,255,.35);
+  font: 600 24px/1.35 var(--fTitle); color: var(--text); white-space: nowrap; opacity: 0; pointer-events: none; }
+#strip em { font-style: normal; color: var(--gold); }
+
+/* Continue: a glossy amber button in the panel's bottom-right corner, 20 px in from its right
+   edge, level with "Hear it again" (.btn-again, centre y 663). A warm sphere (light from the top
+   left, deeper orange to the rim) with a gloss cap and a small highlight; the icon is chunky white
+   with a dark brown outline: a block arrow to go on, a tick to finish, a replay arrow to play
+   again (js/ui.js, UI.next). js moves the button (it pops in); the orb inside takes the hover and
+   press, so the two never fight over one transform. */
+.btn-next { --d: 66px; position: absolute; right: 35px; top: 630px; width: var(--d); height: var(--d); padding: 0; border: 0;
+  border-radius: 50%; background: none; cursor: pointer; opacity: 0; visibility: hidden; -webkit-tap-highlight-color: transparent; }
+.btn-next .orb { position: absolute; inset: 0; border-radius: 50%; display: grid; place-items: center; overflow: hidden;
+  background:
+    radial-gradient(70% 40% at 50% 96%, rgba(255,226,120,.6), rgba(255,226,120,0) 70%),
+    radial-gradient(120% 110% at 34% 22%, #FFD84D 0%, #FFBE1F 38%, #F99B05 70%, #E97C00 100%);
+  border: 3px solid #D46A00;
+  box-shadow: inset 0 -6px 10px rgba(160,60,0,.32), inset 0 2px 4px rgba(255,244,190,.55),
+    0 0 0 1.5px rgba(90,36,0,.45), 0 8px 18px rgba(6,3,20,.5);
+  transition: transform .18s var(--ease-out), filter .18s, box-shadow .2s; }
+/* the gloss: a pale cap over the top half, and a small bright streak at the top left */
+.btn-next .orb::before { content: ''; position: absolute; left: 12%; right: 12%; top: 5%; height: 44%; border-radius: 50% 50% 46% 46% / 62% 62% 38% 38%;
+  background: linear-gradient(180deg, rgba(255,255,255,.7), rgba(255,255,255,.06)); pointer-events: none; }
+.btn-next .orb::after { content: ''; position: absolute; left: 19%; top: 15%; width: 15%; height: 9%; border-radius: 50%;
+  background: rgba(255,255,255,.92); transform: rotate(-32deg); pointer-events: none; }
+.btn-next svg { position: relative; z-index: 1; width: 42px; height: 42px; overflow: visible;
+  filter: drop-shadow(0 1.5px 0 rgba(120,48,0,.35)); transition: transform .2s var(--ease-out); }
+.btn-next svg path { stroke-linecap: round; stroke-linejoin: round; }
+/* the block arrow: one filled shape, its outline drawn round it */
+.btn-next svg.go .ol { fill: url(#nxFace); stroke: #4A2306; stroke-width: 1.55; }
+.btn-next svg.go .fg { display: none; }
+/* the tick and the replay arrow: a thick dark stroke under a white one */
+.btn-next svg:not(.go) .ol { fill: none; stroke: #4A2306; stroke-width: 6.4; }
+.btn-next svg:not(.go) .fg { fill: none; stroke: url(#nxFace); stroke-width: 3.4; }
+.btn-next:hover .orb { transform: translateY(-2px); filter: brightness(1.06) saturate(1.05);
+  box-shadow: inset 0 -6px 10px rgba(160,60,0,.32), inset 0 2px 4px rgba(255,244,190,.55),
+    0 0 0 1.5px rgba(90,36,0,.45), 0 0 22px rgba(255,190,60,.5), 0 10px 20px rgba(6,3,20,.5); }
+.btn-next:hover svg.go { transform: translateX(2px); }
+.btn-next:active .orb { transform: translateY(1px) scale(.94); filter: brightness(.96);
+  box-shadow: inset 0 3px 8px rgba(160,60,0,.45), 0 0 0 1.5px rgba(90,36,0,.45), 0 4px 10px rgba(6,3,20,.5); }
+.btn-next:focus-visible { outline-offset: 4px; }
+/* the call to go on breathes a warm glow a few times, then rests (the idle hint takes over if needed) */
+.btn-next.show .orb { animation: nextGlow 2.4s ease-in-out 1.2s 4; }
+@keyframes nextGlow {
+  0%,100% { box-shadow: inset 0 -6px 10px rgba(160,60,0,.32), inset 0 2px 4px rgba(255,244,190,.55), 0 0 0 1.5px rgba(90,36,0,.45), 0 0 0 rgba(255,190,60,0), 0 8px 18px rgba(6,3,20,.5); }
+  50% { box-shadow: inset 0 -6px 10px rgba(160,60,0,.32), inset 0 2px 4px rgba(255,244,190,.55), 0 0 0 1.5px rgba(90,36,0,.45), 0 0 26px rgba(255,190,60,.6), 0 8px 18px rgba(6,3,20,.5); } }
+
+/* ---------------- Answer box + menus (the bottom tray is no longer used) ---------------- */
+.ans { position: absolute; height: 46px; border-radius: 12px; border: 2px solid rgba(70,220,255,.35); background: rgba(13,32,66,.94);
+  color: var(--text); font: 700 22px var(--fMath); display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; padding: 0 10px;
+  transition: border-color .25s, background .25s, opacity .25s; white-space: nowrap; }
+.ans .v { min-width: 20px; text-align: center; }
+.ans .v.q { color: var(--gold); font-weight: 800; }
+.ans .caret { width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 8px solid var(--cyanB); margin-left: 4px; transition: transform .2s; }
+.ans.inactive { opacity: .5; pointer-events: none; }
+.ans.inactive .caret { border-top-color: var(--off); }
+.ans.active { border-color: var(--gold); box-shadow: 0 0 12px rgba(255,190,69,.25); animation: askPulse 1.5s ease-in-out 3; }
+.ans.active .caret { border-top-color: var(--gold); }
+.ans.open { border-color: var(--gold); background: rgba(40,46,40,.0); background-color: #14284D; animation: none; box-shadow: 0 0 0 3px rgba(255,190,69,.25); }
+.ans.open .caret { transform: rotate(180deg); }
+.ans.done { border-color: rgba(66,221,164,.8); pointer-events: none; animation: none; background: rgba(13,40,58,.94); }
+.ans.done .caret { display: none; }
+.ans .tick { display: none; width: 18px; height: 18px; }
+.ans.done .tick { display: block; }
+.ans.bad { border-color: var(--bad); }
+/* an answered box giving way to a plain label (js/scenes/lengths.js, toLabel): its frame melts
+   away round the value, which is then written like the figure's length labels (dark rim) */
+.ans.melt { border-color: transparent; background-color: transparent; box-shadow: none;
+  transition: border-color .35s ease, background-color .35s ease, box-shadow .35s ease; }
+.ans.melt .tick { opacity: 0; transition: opacity .25s ease; }
+.ans.melt .v { color: var(--text); text-shadow: 0 0 2px #07132F, 0 0 3px #07132F, 0 0 4px #07132F; transition: color .3s, text-shadow .3s; }
+/* ...and, in a line of words (UI.dropdown's melt), sits where the line's words start */
+.ans.melt.flat { padding: 0; justify-content: flex-start; }
+.ans.melt.flat .tick { display: none; }
+@keyframes askPulse { 0%,100% { box-shadow: 0 0 0 0 rgba(255,190,69,.0), 0 0 12px rgba(255,190,69,.25); } 50% { box-shadow: 0 0 0 6px rgba(255,190,69,.14), 0 0 22px rgba(255,190,69,.45); } }
+
+.menu { position: absolute; padding: 6px; border-radius: 14px; background: #0E2246; border: 1.5px solid rgba(70,220,255,.45); box-shadow: 0 14px 34px rgba(0,0,0,.5); z-index: 5; }
+.menu.hidden { display: none; }
+.opt { display: flex; align-items: center; gap: 10px; width: 100%; height: 46px; padding: 0 16px; border: 0; border-radius: 9px; background: transparent; color: var(--text); font: 600 22px var(--fMath); cursor: pointer; text-align: left; transition: background .15s, color .15s; }
+.opt:hover { background: rgba(70,220,255,.13); }
+.opt:active { background: rgba(70,220,255,.22); }
+.opt.wrong { color: var(--bad); background: rgba(255,105,120,.12); }
+.opt.struck { color: rgba(169,196,228,.45); text-decoration: line-through; pointer-events: none; background: transparent; }
+.opt.right { color: var(--ok); background: rgba(66,221,164,.16); }
+.opt .tick { display: none; width: 20px; height: 20px; margin-left: auto; flex: none; }
+.opt.right .tick { display: block; }
+/* The dropdown (js/ui.js UI.dropdown): the list unfolds downward from just under the answer box,
+   joined to it by a small notch, the choices centred and on one line each */
+.menu.dd { padding: 6px; display: flex; flex-direction: column; gap: 4px; white-space: nowrap; z-index: 30;
+  border-color: rgba(255,190,69,.6); box-shadow: 0 16px 36px rgba(0,0,0,.55), 0 0 0 3px rgba(255,190,69,.10); }
+.menu.dd::before { content: ''; position: absolute; left: 50%; top: -8px; width: 14px; height: 14px; margin-left: -7px; transform: rotate(45deg);
+  background: #0E2246; border-left: 1.5px solid rgba(255,190,69,.6); border-top: 1.5px solid rgba(255,190,69,.6); border-radius: 3px 0 0 0; }
+.menu.dd.up::before { top: auto; bottom: -8px; transform: rotate(225deg); }
+.menu.dd.hidden { display: none; }   /* .menu.dd sets display, so hidden needs saying again */
+.menu.dd .opt { justify-content: center; padding: 0 18px; gap: 8px; }
+.menu.dd .opt .tick { margin-left: 0; }
+#tray { position: absolute; left: 0; right: 0; top: 628px; display: flex; justify-content: center; gap: 18px; pointer-events: none; }
+#tray .chip { pointer-events: auto; min-width: 150px; height: 56px; padding: 0 20px; border-radius: 14px; border: 1.5px solid rgba(70,220,255,.45); background: rgba(16,39,75,.95);
+  color: var(--text); font: 700 24px var(--fMath); cursor: pointer; transition: transform .15s, border-color .15s, background .15s, color .15s; box-shadow: 0 8px 22px rgba(0,0,0,.35); }
+#tray .chip:hover { border-color: var(--cyanB); background: #15305A; transform: translateY(-2px); }
+#tray .chip:active { transform: scale(.96); }
+#tray .chip.wrong { border-color: var(--bad); color: var(--bad); }
+#tray .chip.struck { opacity: .35; text-decoration: line-through; pointer-events: none; }
+#tray .chip.right { border-color: var(--ok); color: var(--ok); background: rgba(20,60,62,.95); }
+
+/* ---------------- Drag cards & drop zones ---------------- */
+.zone { position: absolute; border: 2px dashed rgba(70,220,255,.55); border-radius: 14px; background: rgba(70,220,255,.03); transition: border-color .2s, background .2s, box-shadow .2s; }
+.zone.hover { border-color: var(--gold); background: rgba(255,190,69,.08); box-shadow: 0 0 18px rgba(255,190,69,.25); }
+.zone.target { border-color: rgba(255,190,69,.85); }
+.zone.filled { border-color: transparent; background: transparent; }
+.zone.bad { border-color: var(--bad); background: rgba(255,105,120,.08); }
+.card { position: absolute; height: 58px; border-radius: var(--r-card); border: 1.5px solid rgba(70,220,255,.55); background: linear-gradient(180deg, #13305C, #0E2347);
+  color: var(--text); font: 700 22px var(--fMath); display: flex; align-items: center; justify-content: center; cursor: grab; touch-action: none; white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(0,0,0,.35); transition: border-color .2s, box-shadow .2s, background .25s, color .25s; }
+.card.name { font-family: var(--fTitle); }
+.card.lift { cursor: grabbing; border-color: var(--cyan); box-shadow: 0 0 22px rgba(0,229,255,.45), 0 16px 30px rgba(0,0,0,.45); z-index: 10; }
+.card.sel { border-color: var(--gold); box-shadow: 0 0 20px rgba(255,190,69,.45), 0 10px 26px rgba(0,0,0,.45); z-index: 9; }
+.card.locked { pointer-events: none; border-color: rgba(66,221,164,.75); }
+.card.caption { background: transparent; border-color: transparent; box-shadow: none; font-size: 22px; }
+/* a matched name: a short bar in its shape's colour under the word (warm-up). Only after the match,
+   so the cards themselves never hint at their shape */
+.card.acc::before { content: ''; position: absolute; left: 50%; bottom: 7px; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px;
+  background: var(--acc); animation: accIn .4s ease-out both; }
+@keyframes accIn { from { transform: scaleX(0); opacity: 0; } to { transform: scaleX(1); opacity: 1; } }
+.card.formula { font-size: 21px; }
+.card.formula .lbl { display: none; }
+.card.summary { flex-direction: column; gap: 0; height: 66px; border-color: rgba(255,190,69,.75); background: linear-gradient(180deg, rgba(255,190,69,.14), rgba(16,39,75,.92)); }
+.card.summary .lbl { display: block; font: 500 15px var(--fMath); color: var(--text2); margin-bottom: 1px; }
+
+/* Area formulas showcase (js/scenes/warmup.js, scene 'formulas'): a shape's name and formula
+   card, in a box that moves and scales with the shape; (0, 0) is the shape's centre */
+#layer > .fs-grp { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; pointer-events: none; }
+.fs-name { position: absolute; left: -160px; width: 320px; height: 30px; margin-top: -15px; text-align: center;
+  font: 700 22px/30px var(--fTitle); color: var(--text); white-space: nowrap; text-shadow: 0 2px 10px rgba(6,3,20,.6); }
+.fs-slot { position: absolute; left: 0; width: 0; height: 0; }
+.fs-card { position: absolute; left: -108px; top: -33px; width: 216px; height: 66px; border-radius: var(--r-card);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; white-space: nowrap;
+  border: 1.5px solid rgba(255,190,69,.5); background: linear-gradient(180deg, rgba(255,190,69,.12), rgba(16,39,75,.92));
+  color: var(--text); font: 700 21px var(--fMath); box-shadow: 0 6px 18px rgba(0,0,0,.35);
+  transition: border-color .45s ease, box-shadow .45s ease; }
+.fs-card .lbl { font: 500 15px var(--fMath); color: var(--text2); margin-bottom: 1px; }
+.fs-card.lit { border-color: rgba(255,190,69,.95);
+  box-shadow: 0 0 0 1px rgba(255,190,69,.25), 0 0 22px rgba(255,190,69,.32), 0 6px 18px rgba(0,0,0,.35); }
+/* the soft cyan glow behind a shape */
+.fs-halo { fill: none; stroke: var(--cyanH); stroke-width: 12; stroke-linejoin: round; filter: url(#soft); opacity: 0; }
+/* Next, once the summary is done: a slow, soft pulse */
+.nav-btn.hint { border-color: var(--cyanB); animation: navHint 2.4s ease-in-out 4; }
+@keyframes navHint { 0%,100% { box-shadow: 0 0 0 rgba(0,229,255,0); } 50% { box-shadow: 0 0 18px rgba(0,229,255,.45); } }
+
+/* ---------------- Area calculation panel ---------------- */
+.panel { position: absolute; left: 790px; top: 140px; width: 460px; }
+.panel .note { font: 500 21px/1.35 var(--fMath); color: var(--text2); margin-bottom: 10px; }
+.panel .note b { color: var(--gold); font-weight: 700; }
+.prow { position: absolute; left: 0; width: 460px; height: 124px; }
+.prow .ans { font-size: 25px; }
+.prow .lbl { font: 500 26px var(--fMath); color: var(--text); }
+.prow .lbl em { font-style: normal; font-weight: 700; }
+.prow .calc { position: absolute; left: 220px; top: 46px; height: 54px; font: 600 26px/54px var(--fMath); color: var(--text2); white-space: nowrap; opacity: 0; }
+.prow .calc b { color: var(--text); }
+.prow .calc b, .prow .calc .op { display: inline-block; }   /* each piece of a sum shows on its own (sumRow) */
+.prow.past .lbl { color: var(--text2); }
+/* a part named in words wears its part's colour (the light rim of geo.js INK) */
+.c-blue { color: #8CCBFF; } .c-purple, .c-violet { color: #CDBDFF; } .c-coral { color: #FFA89E; } .c-mango { color: #FFC370; } .c-sun { color: #FFE680; } .c-mint { color: #86EDC2; } .c-aqua { color: #74E6F4; } .c-gold { color: var(--gold); } .c-cyan { color: var(--cyan); } .c-ok { color: var(--ok); }
+.fly { position: absolute; font: 800 24px var(--fMath); color: var(--gold); pointer-events: none; z-index: 20; text-shadow: 0 0 12px rgba(255,190,69,.6); }
+/* A sum built where its answer goes (js/ui.js, UI.sum): an empty dashed slot in the answer box's
+   place; the numbers fly in and sit side by side ("8 + 10"), then fuse into the result. The
+   numbers are written like the figure's length labels (font, size, dark rim) in the colour of
+   the side they come from; the result is green, like the edge that traces with it. */
+.sum-slot { position: absolute; display: flex; align-items: center; justify-content: center; padding: 0 16px; box-sizing: border-box;
+  border: 2px dashed rgba(85,229,255,.6); border-radius: 12px; background: rgba(13,32,66,.6); pointer-events: none; z-index: 19;
+  transition: border-color .3s, background-color .3s, box-shadow .3s; }
+.sum-slot.done { border-style: solid; border-color: rgba(66,221,164,.75); box-shadow: 0 0 16px rgba(66,221,164,.35); }
+.sum-slot.bare { border-color: transparent; background-color: transparent; box-shadow: none; }
+.sum-row { display: flex; align-items: center; gap: 10px; }
+.sum-slot .tk, .sum-fly { font: 700 22px var(--fMath); color: var(--text); white-space: nowrap; display: inline-block;
+  text-shadow: 0 0 2px #07132F, 0 0 3px #07132F, 0 0 4px #07132F, 0 0 4px #07132F; }
+.sum-slot .tk.op { color: var(--text2); }
+.sum-slot .tk.res { position: absolute; left: 50%; top: 50%; translate: -50% -50%; color: #42DDA4;
+  text-shadow: 0 0 2px #07132F, 0 0 3px #07132F, 0 0 4px #07132F, 0 0 14px rgba(66,221,164,.55); }
+.sum-fly { position: absolute; z-index: 21; filter: drop-shadow(0 0 8px currentColor); }
+.sum-slot .sum-burst { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%;
+  border: 3px solid rgba(66,221,164,.9); box-shadow: 0 0 18px rgba(66,221,164,.6); pointer-events: none; }
+
+/* Big options (final) */
+.bigopt { position: absolute; width: 360px; height: 66px; border-radius: 14px; border: 2px solid rgba(70,220,255,.5); background: linear-gradient(180deg, #13305C, #0E2347); color: var(--text); font: 800 28px var(--fMath); cursor: pointer; transition: transform .15s, border-color .2s, background .2s, color .2s; box-shadow: 0 8px 22px rgba(0,0,0,.35); }
+.bigopt:hover { border-color: var(--cyan); transform: translateY(-2px); }
+.bigopt:active { transform: scale(.97); }
+.bigopt.wrong { border-color: var(--bad); color: var(--bad); }
+.bigopt.struck { opacity: .35; text-decoration: line-through; pointer-events: none; }
+.bigopt.right { border-color: var(--ok); color: var(--ok); background: rgba(20,60,62,.95); }
+/* the choices draw the eye together twice as they arrive, then rest; no endless pulsing */
+.bigopt.ask { box-shadow: 0 0 12px rgba(255,190,69,.25); animation: askPulse 1.6s ease-in-out .4s 2; }
+
+.work { position: absolute; left: 790px; width: 460px; font: 600 27px/1.3 var(--fMath); color: var(--text); white-space: nowrap; }
+.work .k { color: var(--text2); font-weight: 500; font-size: 20px; display: block; margin-bottom: 2px; }
+
+/* Two-ways workspaces */
+.ws-title { position: absolute; top: 132px; font: 700 21px var(--fTitle); color: var(--text2); letter-spacing: .04em; }
+.ws-title.on { color: var(--text); }
+.tap-hint { position: absolute; font: 700 21px var(--fTitle); color: var(--gold); text-align: center; width: 300px; animation: hintBreath 1.8s ease-in-out 3; pointer-events: none; }
+@keyframes hintBreath { 0%,100% { opacity: 1 } 50% { opacity: .6 } }
+.total { position: absolute; font: 800 24px var(--fMath); color: var(--gold); white-space: nowrap; }
+.total.glow { text-shadow: 0 0 16px rgba(255,190,69,.65); }
+.bigeq { position: absolute; left: 610px; width: 60px; text-align: center; font: 800 46px var(--fMath); color: var(--cyan); text-shadow: 0 0 20px rgba(0,229,255,.8); opacity: 0; }
+.small-row-lbl { position: absolute; font: 700 20px var(--fTitle); color: var(--text); line-height: 1.05; }
+
+/* Completion */
+.complete-h { position: absolute; left: 0; right: 0; top: 120px; text-align: center; font: 800 62px var(--fTitle); letter-spacing: .01em;
+  background: linear-gradient(180deg, #FFFFFF, #9FEFFF 60%, #46DCFF); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 22px rgba(0,229,255,.35)); }
+.complete-s { position: absolute; left: 0; right: 0; top: 206px; text-align: center; font: 500 24px var(--fMath); color: var(--text2); }
+.takeaways { position: absolute; left: 0; right: 0; top: 560px; display: flex; justify-content: center; gap: 28px; }
+.takeaway { display: flex; align-items: center; gap: 14px; padding: 12px 22px 12px 14px; border-radius: 14px; background: rgba(16,39,75,.75); border: 1px solid rgba(70,220,255,.25); font: 600 21px var(--fTitle); color: var(--text); }
+.takeaway { transition: border-color .4s ease, box-shadow .4s ease, background .4s ease; }
+/* the takeaway being said */
+.takeaway.lit { border-color: rgba(70,220,255,.75); background: rgba(16,39,75,.92); box-shadow: 0 0 18px rgba(0,229,255,.22); }
+/* "Hear it again" on the completion screen: a quiet secondary button, left, level with Play again */
+.btn-again { position: absolute; left: 36px; top: 636px; height: 54px; padding: 0 22px 0 18px; border-radius: 14px; display: flex; align-items: center; gap: 10px;
+  border: 1.5px solid rgba(70,220,255,.35); background: rgba(16,39,75,.7); color: var(--text); font: 600 19px var(--fTitle); cursor: pointer;
+  transition: transform .15s, border-color .15s, background .15s, opacity .2s; }
+.btn-again svg { width: 22px; height: 22px; fill: var(--text); }
+.btn-again:hover { border-color: var(--cyanB); background: rgba(16,39,75,1); }
+.btn-again:active { transform: scale(.95); }
+.btn-again[disabled] { opacity: .45; pointer-events: none; }
+.takeaway .ic { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; font: 800 26px var(--fMath); }
+.takeaway .ic.add { background: rgba(33,141,232,.3); color: #8FD3FF; border: 1.5px solid var(--blue); }
+.takeaway .ic.sub { background: rgba(121,82,232,.3); color: #CDBDFF; border: 1.5px solid var(--purple); }
+.btn-main { position: absolute; left: 50%; top: 640px; transform: translateX(-50%); height: 58px; padding: 0 40px; border-radius: 16px; border: 1.5px solid var(--cyanB);
+  background: linear-gradient(180deg, rgba(0,229,255,.3), rgba(33,141,232,.28)); font: 800 22px var(--fTitle); letter-spacing: .06em; cursor: pointer; box-shadow: 0 0 26px rgba(0,229,255,.3); }
+.btn-main:hover { box-shadow: 0 0 36px rgba(0,229,255,.5); }
+
+/* Swifty (js/swifty.js). #swifty is one 512 px sprite cell; Swifty's feet are at 87.7 % of it.
+   Three spots: on the grass between sections (.at-ground, the panel moved away), in the
+   heading's slot (.at-head, inside #instr .sw-slot) and a free spot on the lesson (.at-stage,
+   placed inline). */
+#swifty { position: absolute; left: 0; top: 0; width: 300px; height: 300px; pointer-events: none; visibility: hidden; }
+#swifty.at-ground { left: 250px; top: 387px; width: 300px; height: 300px; }
+#swifty.at-head { left: -14px; top: -14px; width: 108px; height: 108px; }
+#swifty .sw-body { position: absolute; inset: 0; will-change: transform; }
+#swifty .sw-sprite { position: absolute; inset: 0; background-repeat: no-repeat; filter: drop-shadow(0 8px 14px rgba(6,3,20,.35)); }
+#swifty.at-head .sw-sprite { filter: drop-shadow(0 3px 6px rgba(6,3,20,.45)); }
+#swifty .sw-shadow { position: absolute; left: 26.5%; top: 83.5%; width: 47%; height: 8.5%; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(8,4,28,.6), rgba(8,4,28,.25) 60%, rgba(8,4,28,0)); }
+#swifty.at-head .sw-shadow { display: none; }
+
+/* Swifty's speech bubble on the grass: up and to the right of Swifty's head, the tail at its
+   bottom-left pointing down at Swifty's face. It hangs from its bottom edge (yPercent -100 in
+   js), so a longer line grows up and to the right, away from Swifty. Placed so the tail's tip
+   is 12 px clear of Swifty (head, tuft and waving wings) at (458, 446), on the line to the face
+   at (408, 510): the same gap, for Swifty's size, as the heading pill's tail (#instr .say). */
+#swBubble { position: absolute; left: 433px; top: 417px; max-width: 760px; padding: 18px 30px 20px; border-radius: 24px;
+  background: linear-gradient(180deg, #16376A 0%, #0E2550 100%); border: 3px solid var(--cyanB); color: var(--text);
+  font: 700 36px/1.25 var(--fTitle); letter-spacing: .005em; white-space: normal; overflow: visible;
+  box-shadow: inset 0 0 0 1px rgba(0,229,255,.16), 0 0 22px 2px rgba(70,220,255,.42), 0 18px 30px rgba(6,3,20,.5);
+  pointer-events: none; visibility: hidden; }
+#swBubble .txt { position: relative; text-wrap: balance; }
+#swBubble .w { display: inline-block; white-space: pre; }
+/* the tail starts 3 px up inside the bubble (viewBox from y -3) so its fill also covers the
+   bubble's 1 px inner rim, leaving no line across the tail's mouth */
+#swBubble .tail { position: absolute; left: 22px; top: calc(100% - 3px); width: 46px; height: 38px; overflow: visible; }
+#swBubble .tail .f { fill: #0E2550; }
+#swBubble .tail .s { fill: none; stroke: var(--cyanB); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+
+/* Hand hint */
+#hand { position: absolute; left: 0; top: 0; width: 56px; height: 70px; opacity: 0; pointer-events: none; z-index: 50; filter: drop-shadow(0 6px 10px rgba(0,0,0,.45)); }
+#hand svg { width: 100%; height: 100%; }
+
+/* Confetti (js/confetti.js): over the lesson, never in the way of a click */
+#confetti { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; pointer-events: none; }
+
+#flash { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(55% 55% at 49% 58%, rgba(236,255,214,.95), rgba(160,255,120,.55) 35%, rgba(120,240,255,0) 75%); }
+
+/* ---------------- Start screen ----------------
+   The approved artwork rebuilt in layers (tools/make_start_assets.py). The plate is the
+   artwork without the floating shapes and the Play button; those are cut out with their own
+   glow so they can float, and at rest the layers add up to the artwork exactly. The rays,
+   glow ring and ground glow come from the UI elements sheet. Everything inside #startScene
+   is placed in artwork pixels (1672 × 941); main.js scales the scene to the stage. */
+#start { position: absolute; inset: 0; overflow: hidden; background: #1B0F4A; transform-origin: 49% 58%; }
+#startScene { position: absolute; left: 0; top: 0; width: 1672px; height: 941px; transform-origin: 0 0; opacity: 0; /* main.js fades it in once the art has loaded */ }
+#startScene img { position: absolute; display: block; max-width: none; pointer-events: none; -webkit-user-drag: none; }
+.st-plate { left: 0; top: 0; width: 1672px; height: 941px; }
+.st-fx { will-change: transform, opacity; }
+.st-fxwrap { position: absolute; left: 0; top: 0; width: 1672px; height: 941px; pointer-events: none; }
+.st-glow { position: absolute; border-radius: 50%; pointer-events: none; mix-blend-mode: screen; will-change: opacity, transform; }
+.st-moon { background: radial-gradient(circle closest-side, rgba(255,236,170,0) 37%, rgba(255,232,160,.34) 39.5%, rgba(255,224,150,.14) 58%, rgba(255,214,130,0) 100%); }
+.st-lamp { background: radial-gradient(circle closest-side, rgba(255,236,160,.62), rgba(255,196,90,.26) 42%, rgba(255,170,60,0) 100%); }
+.st-podium { background: radial-gradient(closest-side, rgba(150,255,90,.55), rgba(120,255,70,.18) 55%, rgba(110,255,60,0) 100%); opacity: 0; }
+.st-title-glow { mix-blend-mode: screen; opacity: 0; will-change: opacity; }
+/* shine sweep over the title lettering: a soft white band moved by a gradient mask */
+.st-shine { position: absolute; pointer-events: none; opacity: .92;
+  background: url(../assets/start/title-shine.png) 0 0 / 100% 100% no-repeat;
+  -webkit-mask-image: linear-gradient(104deg, transparent 0 44%, rgba(0,0,0,.55) 47.5%, #000 50%, rgba(0,0,0,.55) 52.5%, transparent 56% 100%);
+          mask-image: linear-gradient(104deg, transparent 0 44%, rgba(0,0,0,.55) 47.5%, #000 50%, rgba(0,0,0,.55) 52.5%, transparent 56% 100%);
+  -webkit-mask-size: 300% 100%; mask-size: 300% 100%;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-position: 100% 0; mask-position: 100% 0; }
+.st-shine.run { animation: titleShine 1.35s cubic-bezier(.45,.05,.35,1) both; }
+@keyframes titleShine {
+  from { -webkit-mask-position: 100% 0; mask-position: 100% 0; }
+  to   { -webkit-mask-position: 0 0;    mask-position: 0 0; } }
+.st-shape { position: absolute; will-change: transform; }
+.st-shape img { left: 0; top: 0; width: 100%; height: 100%; }
+.st-fly { position: absolute; left: 0; top: 0; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, #FBFFD6 0 22%, rgba(196,255,96,.95) 40%, rgba(150,255,70,0) 72%);
+  box-shadow: 0 0 12px 4px rgba(160,255,80,.42); opacity: 0; will-change: transform, opacity; }
+
+/* Play button (assets/start/play-button.png): its gold glow on hover; pressed, it dips and glows lime */
+#btnPlay { position: absolute; padding: 0; margin: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; will-change: transform; }
+#btnPlay:focus-visible { outline: 5px solid #FFE27A; outline-offset: 6px; }
+#btnPlay .bp { position: absolute; inset: 0; transition: transform .18s cubic-bezier(.3,1.5,.5,1), filter .2s; }
+#btnPlay .face { left: 0; top: 0; width: 100%; height: 100%; object-fit: contain; }
+.st-btn-shadow { position: absolute; border-radius: 50%; pointer-events: none; background: radial-gradient(closest-side, rgba(14,8,40,.55), rgba(14,8,40,.28) 55%, rgba(14,8,40,0) 100%); }
+#btnPlay .pulse { position: absolute; inset: 3px; border-radius: 50%; border: 4px solid rgba(255,222,110,.85); box-shadow: 0 0 16px rgba(255,200,70,.6), inset 0 0 10px rgba(255,200,70,.35);
+  pointer-events: none; opacity: 0; }
+#btnPlay.ready .pulse { animation: playPulse 2.4s cubic-bezier(.2,.6,.35,1) .4s infinite; } /* main.js adds .ready once the button has popped in */
+#btnPlay:disabled { pointer-events: none; } /* no hover or pressed look before it has arrived */
+@keyframes playPulse { 0% { transform: scale(.98); opacity: .85 } 100% { transform: scale(1.32); opacity: 0 } }
+@media (hover: hover) {
+  #btnPlay:hover .bp { transform: scale(1.05); filter: brightness(1.06) drop-shadow(0 0 10px rgba(255,208,76,.9)) drop-shadow(0 0 24px rgba(255,186,60,.45)); }
+}
+#btnPlay:focus-visible .bp { transform: scale(1.05); filter: brightness(1.06) drop-shadow(0 0 10px rgba(255,208,76,.9)) drop-shadow(0 0 24px rgba(255,186,60,.45)); }
+#btnPlay:active .bp, #btnPlay.pressed .bp { transform: scale(.965); filter: brightness(1.08) drop-shadow(0 0 11px rgba(150,255,70,.95)) drop-shadow(0 0 28px rgba(120,255,60,.55)); }
+#btnPlay:active .pulse, #btnPlay.pressed .pulse { animation: none; opacity: 0; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+#rotate { position: fixed; inset: 0; display: none; place-items: center; background: var(--bg0); z-index: 100; text-align: center; font: 600 20px var(--fTitle); color: var(--text2); }
+#rotate svg { width: 64px; height: 64px; }
+@media (orientation: portrait) and (max-width: 900px) { #rotate { display: grid; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .part.tap-target .part-stroke { animation: tapRimStill .01s forwards; }
+  @keyframes tapRimStill { to { opacity: .85 } }
+  #btnPlay .pulse, .ans.active, .btn-next.show .orb, .tap-hint, .cut-point.pulse .halo, .bigopt.ask, .nav-btn.hint { animation: none !important; }
+}
+
+/* ---------------- Small screens (body.compact, set by js/core.js when the stage is drawn
+   at under 70% size: phones and small tablets in landscape) ----------------
+   The 16:9 composition stays; what changes is what a finger and an eye need at that size:
+   Back / Next grow (and the heading keeps clear of them), every tap target reaches past its
+   drawn edge, menu choices get taller, and measurement labels are a step larger. */
+.compact .nav-group { top: calc(var(--hdr-mid) - 27.5px); transform: scale(1.25); transform-origin: 0 0; }
+.dev .compact #instr { left: 362px; right: 362px; }   /* the group, 1.25x, ends at x 347 */
+/* from x 362 the two widest lines would run past the panel at 24 px: long lines are a step smaller */
+.compact #instr .line.long { font-size: 22px; }
+.compact .nav-btn { position: relative; }
+.compact .nav-btn::after, .compact .btn-next::after, .compact .btn-again::after,
+.compact .ans::after, .compact .card::after, .compact .bigopt::after { content: ''; position: absolute; inset: -10px; }
+.compact .btn-next::after { border-radius: 50%; }
+.compact .nav-group .nav-btn::after { inset: -6px -4px; }   /* the two buttons sit 8 px apart */
+.compact .menu.dd .opt { height: 56px; font-size: 24px; }
+.compact .dim-label { font-size: 24px; }
+/* the ends of each part of a side measured in parts (js/scenes/lengths.js, challenge 3) */
+.seg-cap { stroke: #E8F1FF; stroke-width: 3; stroke-linecap: round; }
+
+/* ---------------- Tap to answer (UI.dropdown, UI.bigChoices) ----------------
+   A tap answers. The choice lights for a short beat (the tap is seen to land), then:
+   right: green, with the correct sound; wrong: red and a shake, with the wrong sound, then struck
+   out. Colour and sound say it: no label, no tick icons. */
+.menu.dd .opts { display: flex; flex-direction: column; gap: 4px; }
+.opt.sel { background: rgba(70,220,255,.2); box-shadow: inset 0 0 0 2px var(--cyanB); }
+.opt.right { color: #08241B; background: var(--ok); box-shadow: 0 0 16px rgba(66,221,164,.55); }
+.opt.wrong { color: #fff; background: rgba(255,105,120,.85); box-shadow: 0 0 14px rgba(255,105,120,.5); }
+.bigopt.sel { border-color: var(--cyanB); box-shadow: 0 0 0 2px var(--cyanB), 0 8px 22px rgba(0,0,0,.35); background: linear-gradient(180deg, #1A4378, #12305C); }
+.bigopt.right { box-shadow: 0 0 20px rgba(66,221,164,.5); }
+.bigopt.wrong { background: rgba(80,20,40,.95); box-shadow: 0 0 18px rgba(255,105,120,.45); }
+/* the tapped value, in the box while it is checked */
+.ans.pend { border-color: var(--cyanB); }
+.ans.pend .v { color: var(--text); }
+/* the box answers too: green at once when right (it then settles and melts into plain text) */
+.ans.good { border-color: var(--ok); box-shadow: 0 0 0 3px rgba(66,221,164,.35), 0 0 18px rgba(66,221,164,.45); }
+.ans.good .v { color: var(--ok); }
+/* ...red while a wrong value is shown and shaken off */
+.ans.bad { border-color: var(--bad); box-shadow: 0 0 0 3px rgba(255,105,120,.3), 0 0 16px rgba(255,105,120,.4); }
+.ans.bad .v { color: var(--bad); }
+:focus-visible { outline: 3px solid #FFD37A; outline-offset: 3px; }
+
+/* ---------------- Lesson controls (js/controls.js): Replay, Pause, Settings ----------------
+   Top right, on the same line as Back / Next, in the same material. */
+#ctrls { position: absolute; right: 32px; top: calc(var(--hdr-mid) - 22px); display: flex; gap: 8px; }
+.ctl { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; cursor: pointer;
+  border: 1.5px solid rgba(70,220,255,.35); background: rgba(16,39,75,.7); transition: transform .12s, border-color .15s, background .15s; }
+.ctl svg { width: 22px; height: 22px; fill: var(--text); }
+.ctl:hover { border-color: var(--cyanB); background: rgba(16,39,75,1); }
+.ctl:active { transform: scale(.92); }
+.ctl.on { border-color: var(--gold); background: rgba(80,58,12,.6); }
+.compact #ctrls { top: calc(var(--hdr-mid) - 27.5px); transform: scale(1.25); transform-origin: 100% 0; }
+
+
+/* Paused: the stage dims under a card; nothing else can be touched until Resume */
+#pauseVeil { position: absolute; inset: 0; z-index: 90; display: grid; place-items: center; background: rgba(8,5,28,.62); backdrop-filter: blur(2px); }
+#pauseVeil.hidden { display: none; }
+.pv-card { width: 420px; padding: 30px 34px 28px; border-radius: 22px; text-align: center; color: var(--text);
+  background: linear-gradient(180deg, #16376A, #0E2550); border: 3px solid var(--cyanB); box-shadow: 0 0 26px rgba(70,220,255,.35), 0 20px 40px rgba(0,0,0,.5); }
+.pv-h { font: 800 40px var(--fTitle); }
+.pv-p { margin: 8px 0 22px; font: 500 19px/1.4 var(--fMath); color: var(--text2); }
+.pv-go, .pv-replay { display: block; width: 100%; border-radius: 14px; cursor: pointer; font: 800 22px var(--fTitle); }
+.pv-go { height: 58px; border: 0; color: #2A1A00; background: linear-gradient(180deg, #FFD37A, #F5A623); box-shadow: inset 0 -3px 0 rgba(120,60,0,.35); }
+.pv-replay { height: 50px; margin-top: 12px; font-size: 19px; color: var(--text); background: rgba(16,39,75,.8); border: 1.5px solid rgba(70,220,255,.45); }
+
+/* Settings */
+#setPop { position: absolute; right: 32px; top: 86px; width: 340px; padding: 10px; border-radius: 16px; z-index: 60;
+  background: #0E2246; border: 1.5px solid rgba(70,220,255,.45); box-shadow: 0 14px 34px rgba(0,0,0,.5); }
+#setPop.hidden { display: none; }
+.set-row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 10px; cursor: pointer; }
+.set-row:hover { background: rgba(70,220,255,.08); }
+.set-t { display: flex; flex-direction: column; }
+.set-t b { font: 700 18px var(--fTitle); color: var(--text); }
+.set-t small { font: 500 13px var(--fMath); color: var(--text2); }
+.set-row input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.set-sw { flex: none; position: relative; width: 50px; height: 28px; border-radius: 14px; background: rgba(70,90,130,.6); transition: background .15s; }
+.set-sw::after { content: ''; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.set-row input:checked + .set-sw { background: var(--ok); }
+.set-row input:checked + .set-sw::after { transform: translateX(22px); }
+.set-row input:focus-visible + .set-sw { outline: 3px solid #FFD37A; outline-offset: 2px; }
+
+/* Motion off (Settings): the same rules as the system's reduced-motion setting */
+body.rm .part.tap-target .part-stroke { animation: none; opacity: .85; }
+body.rm #btnPlay .pulse, body.rm .ans.active, body.rm .btn-next.show .orb, body.rm .tap-hint, body.rm .cut-point.pulse .halo,
+body.rm .bigopt.ask, body.rm .nav-btn.hint, body.rm .card.acc::before { animation: none !important; }
+
+/* ---------- Why 6 × 6 = 36: the square-unit grid (twoWays) ---------- */
+.unit-grid { pointer-events: none; }
+.grid-line { stroke: rgba(234,244,255,.62); stroke-width: 1.4; stroke-dasharray: none; fill: none; }
+.unit-row { fill: rgba(97,230,174,.20); stroke: rgba(97,230,174,.55); stroke-width: 1; }
+.unit-cell { fill: rgba(255,224,90,.55); stroke: #FFE05A; stroke-width: 1.6; }
+.fig-label.row-n { font: 700 13px var(--fTitle); fill: #CFE2F7; }
+
+/* ---------- Reasoning question: a narrow column between the two ways ---------- */
+.bigopt.why { width: 290px; height: 62px; padding: 0 14px; text-align: left; white-space: normal;
+  font: 700 16px/1.22 var(--fTitle); }
+
+/* area2: the circle's missing half, faint and dashed (the semicircle is half of this circle) */
+.ghost-half { fill: rgba(255,173,66,.08); stroke: #FFAD42; stroke-width: 2.5; stroke-linecap: round; pointer-events: none; }
+
+/* a heading line too long for one row: two balanced rows, so the pill never reaches the controls */
+#instr .line.wrap { white-space: normal; max-width: 640px; text-wrap: balance; font-size: 24px; line-height: 29px; }
+.compact #instr .line.wrap { max-width: 540px; }   /* matches lineMax() in js/ui.js */
+.ans.good, .ans.bad { animation: none; }   /* the waiting pulse gives way to the answer's colour */
+
+/* an answer that has melted into its line keeps no frame at all (its green flash came before) */
+.ans.done.melt { border-color: transparent; background-color: transparent; box-shadow: none; }
+
+/* ---------------- Fractions, written as in a maths book (G.math) ----------------
+   22/7 and ½ are stacked: the numerator over a bar over the denominator, centred on the line */
+.frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle;
+  font-size: .68em; line-height: 1.02; margin: 0 .12em; font-variant-numeric: lining-nums tabular-nums;
+  position: relative; top: -.04em; white-space: nowrap; }
+.frac .fn { padding: 0 .18em .07em; border-bottom: max(1.5px, .09em) solid currentColor; align-self: stretch; text-align: center; }
+.frac .fd { padding: .07em .18em 0; }
+
+/* in smaller text (the notes, the working, the small headings) the fraction is kept large enough to read */
+.panel .note .frac, .work .frac, .prow .calc .frac { font-size: .8em; }
+
+/* ---------------- Take a shape out (G.dragOut: remove, area4, area5) ----------------
+   The shape to take out breathes its rim a few times (like a tap target), shows a grab hand,
+   and gets a clear focus ring from the keyboard. */
+.part.take-out { cursor: grab; outline: none; }
+.part.take-out:active { cursor: grabbing; }
+.part.take-out .part-stroke { animation: tapRim 1.6s ease-in-out 4 forwards; }
+.part.take-out:focus-visible .part-stroke { animation: none; opacity: 1; stroke: #FFE27A; stroke-width: 5; }
+@media (prefers-reduced-motion: reduce) { .part.take-out .part-stroke { animation: tapRimStill .01s forwards; } }
+body.rm .part.take-out .part-stroke { animation: none; opacity: .85; }
+
+/* a menu that opens beside its box (answer panels, lowest row) is a little shorter, so it
+   fits under the row's question line */
+.menu.dd.side .opt { height: 40px; }
+.compact .menu.dd.side .opt { height: 48px; }
+
+
+/* compose: where the rectangle joins the square (warmup.js). The slot is a dashed gold
+   outline against the square's side; near enough to snap, it fills and the sides thicken. */
+.join-slot { fill: rgba(255,190,69,.06); stroke: #FFBE45; stroke-width: 3; stroke-dasharray: 10 8; stroke-linecap: round; pointer-events: none; transition: fill .15s, stroke-width .15s; }
+.join-slot.near { fill: rgba(255,190,69,.2); stroke-width: 4; stroke-dasharray: none; }
+.join-near { stroke-width: 9 !important; transition: stroke-width .15s; }
+
+/* lengths: the length being asked glows gold and is drawn bolder, while the others fade (lengths.js) */
+.radius.asking .dot-line { stroke: #FFBE45; stroke-width: 4; filter: drop-shadow(0 0 4px rgba(255,190,69,.85)); }
+.radius.asking .mark-under { stroke-width: 9; }
+
+/* summary (cut.js): four step cards, one under another; the one being said is lit */
+.summary { position: absolute; left: 50%; top: 150px; width: 860px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 16px; }
+.sum-card { display: flex; align-items: center; gap: 18px; padding: 14px 24px 14px 16px; border-radius: 16px; background: rgba(16,39,75,.78); border: 1.5px solid rgba(70,220,255,.22);
+  font: 600 22px/1.3 var(--fTitle); color: var(--text); transition: border-color .35s ease, box-shadow .35s ease, background .35s ease; }
+.sum-card.lit { border-color: rgba(70,220,255,.8); background: rgba(16,39,75,.94); box-shadow: 0 0 20px rgba(0,229,255,.22); }
+.sum-n { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,190,69,.18); border: 1.5px solid #FFBE45; color: #FFBE45; font: 800 18px var(--fTitle); }
+.sum-ic { flex: none; width: 62px; height: 62px; }
+.sum-t { flex: 1; }

@@ -26,11 +26,11 @@
   };
 
   /* ---------- start screen ----------
-     The approved artwork, rebuilt in layers by tools/make_start_assets.py; js/start_layout.js
-     says where each piece sits, in artwork pixels. The plate is the artwork without the
-     floating shapes and the Play button. Those are cut out with their own glow, so they can
-     float while the screen at rest still matches the artwork. The light rays, glow ring and
-     ground glow come from the UI elements sheet. */
+     The backdrop is the thumbnail artwork (assets/start/thumbnail.jpg, from
+     "start thumbnail.png"), with its own title, moon, lanterns and glowing platform. The
+     floating shapes and the Play button are the cut-outs from the first start artwork
+     (tools/make_start_assets.py); js/start_layout.js says where they sit, in artwork pixels.
+     The light rays, glow ring and ground glow come from the UI elements sheet. */
   const LAY = window.START_LAYOUT;
   const ART = 'assets/start/';
   const start = G.$('#start'), scene = G.$('#startScene'), btnPlay = G.$('#btnPlay');
@@ -44,27 +44,26 @@
   };
   const glow = (cls, cx, cy, w, h) => layer(G.H('div', { class: 'st-glow ' + cls, style: box({ x: cx - w / 2, y: cy - h / 2, w, h }) }));
 
-  // light from the moon, the two lanterns and the platform
-  const moon = glow('st-moon', 1491.5, 119.5, 560, 560);
-  const lamps = [glow('st-lamp', 149, 463, 210, 210), glow('st-lamp', 1528, 463, 210, 210)];
-  // the title: lime underline glow + a shine across the lettering
-  const tGlow = pic('title-glow.png', 'st-title-glow', LAY.title.glow);
-  const shine = layer(G.H('div', { class: 'st-shine', style: box(LAY.title.shine) }));
+  // light from the moon, the two lanterns and the platform, placed on the thumbnail artwork
+  const moon = glow('st-moon', 1413, 110, 540, 540);
+  const lamps = [glow('st-lamp', 140, 455, 210, 210), glow('st-lamp', 1528, 455, 210, 210)];
   // the platform: rays (two copies, one mirrored, for a shimmer), ground glow, glow ring, ripple.
-  // The sheet pieces are scaled onto the platform's top: centre (838, 722), ring 292 × 22.
+  // The sheet pieces are scaled onto the platform's glowing ring: centre (840, 664), 550 × 48.
   // They share one wrapper so the entrance can switch the platform on as a whole.
   const fx = LAY.fx;
   const fit = (f, ax, ay, sx, sy, px, py) => ({ x: px - ax * sx, y: py - ay * sy, w: f.w * sx, h: f.h * sy });
-  const fxWrap = layer(G.H('div', { class: 'st-fxwrap' }));
-  const raysBox = fit(fx['fx-rays'], 133, 110, 3.1, 3.1, 838, 712);
+  // screen blend: on this artwork the platform is already lit, so the sheet pieces only brighten it
+  const fxWrap = layer(G.H('div', { class: 'st-fxwrap', style: 'mix-blend-mode:screen' }));
+  const PX = 840, PY = 664, K = 550 / 292;               // platform centre; ring size vs. the sheet's
+  const raysBox = fit(fx['fx-rays'], 133, 110, 3.1 * K, 3.1 * K, PX, PY - 10);
   const rays = [pic('fx-rays.png', 'st-fx', raysBox, fxWrap), pic('fx-rays.png', 'st-fx', raysBox, fxWrap)];
   gsap.set(rays, { transformOrigin: `${133 / fx['fx-rays'].w * 100}% ${110 / fx['fx-rays'].h * 100}%`, opacity: 0.5 });
   gsap.set(rays[1], { scaleX: -1 });
-  const ground = pic('fx-ground.png', 'st-fx', fit(fx['fx-ground'], 132.5, 50.5, 2.37, 1.16, 838, 722), fxWrap);
-  const ringBox = fit(fx['fx-ring'], 114.5, 28, 2.742, 0.957, 838, 722);
+  const ground = pic('fx-ground.png', 'st-fx', fit(fx['fx-ground'], 132.5, 50.5, 2.9, 1.5, PX, PY), fxWrap);
+  const ringBox = fit(fx['fx-ring'], 114.5, 28, 2.742 * K, 2.09, PX, PY);
   const ring = pic('fx-ring.png', 'st-fx', ringBox, fxWrap);
   const ripple = pic('fx-ring.png', 'st-fx', ringBox, fxWrap);
-  const podium = glow('st-podium', 838, 690, 760, 300);
+  const podium = glow('st-podium', PX, PY - 30, 1100, 380);
   gsap.set([ground, ring, ripple], { transformOrigin: '50% 50%' });
   gsap.set(ripple, { opacity: 0 });
   // the floating shapes
@@ -121,7 +120,6 @@
       A(gsap.fromTo(ring, { opacity: 0.5 }, { opacity: 1, duration: 1.3, ease: 'sine.inOut', yoyo: true, repeat: -1 }));
       A(gsap.fromTo(ripple, { opacity: 0.9, scale: 1 }, { opacity: 0, scale: 1.45, duration: 2.1, ease: 'power1.out', repeat: -1, repeatDelay: 0.7 }));
       A(gsap.fromTo(moon, { opacity: 0.55, scale: 0.98 }, { opacity: 1, scale: 1.04, duration: 4.2, ease: 'sine.inOut', yoyo: true, repeat: -1 }));
-      A(gsap.fromTo(tGlow, { opacity: 0.25 }, { opacity: 0.75, duration: 2.4, ease: 'sine.inOut', yoyo: true, repeat: -1 }));
       // (the Play button's breathing starts in intro(), once the button has arrived)
       lamps.forEach((l, i) => {
         const flick = () => A(gsap.to(l, { opacity: R(0.62, 1), duration: R(0.06, 0.32), ease: 'none', delay: R(0, 0.25), onComplete: flick }));
@@ -135,17 +133,14 @@
         drift();
         A(gsap.fromTo(f, { opacity: 0 }, { opacity: R(0.55, 1), duration: R(0.7, 1.6), ease: 'sine.inOut', yoyo: true, repeat: -1, delay: R(0, 2.5), repeatDelay: R(0, 1.2) }));
       });
-      const sweep = () => { shine.classList.remove('run'); void shine.offsetWidth; shine.classList.add('run'); A(gsap.delayedCall(6.5, sweep)); };
-      A(gsap.delayedCall(1.2, sweep));
     },
     stop() {
       this.tw.splice(0).forEach((t) => t.kill());
-      shine.classList.remove('run');
     },
   };
 
-  /* entrance, in order (about 2 s): the scene brightens in and the title's underline flickers
-     on like a neon tube; the composite shape pops onto the platform and the platform lights
+  /* entrance, in order (about 2 s): the scene brightens in
+     and the composite shape pops onto the platform and the platform lights
      switch on; the four part-shapes fly out of the composite to their places; last, the Play
      button pops in. The button cannot be pressed until it has arrived. */
   let introTl = null;
@@ -175,7 +170,6 @@
     const t = introTl = gsap.timeline({ onComplete: () => { introTl = null; } });
     t.fromTo(scene, { opacity: 0 }, { opacity: 1, duration: 0.6, ease: 'power1.out' }, 0)
       .fromTo(start, { scale: 1.06 }, { scale: 1, duration: 1.8, ease: 'power3.out' }, 0)
-      .fromTo(tGlow, { opacity: 0 }, { keyframes: { opacity: [0, 0.95, 0.1, 1, 0.3, 0.85, 0.25] }, duration: 0.9, ease: 'none', immediateRender: false }, 0.3)
       // the composite shape, then the platform lights
       .fromTo(shapes.comp.firstChild, { scale: 0.4 }, { scale: 1, duration: 0.55, ease: 'back.out(1.8)' }, 0.45)
       .fromTo(shapes.comp.firstChild, { opacity: 0 }, { opacity: 1, duration: 0.2 }, 0.45)

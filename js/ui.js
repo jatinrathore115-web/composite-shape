@@ -438,8 +438,8 @@
      Choosing a value only selects it: it shows in the box, and it can be changed. The answer is
      given with Done (at the foot of the menu), so it is always a deliberate act, and Done is
      off while an answer is being checked (no double submission).
-       wrong: the choice shakes, goes red and is struck out, a hint is given, the box empties and
-              the menu stays open for another try;
+       wrong: the choice shakes, goes red and is struck out, a hint is given, the box empties,
+              the menu folds away and its choices are shuffled for the next try;
        right: the choice glows green, "Correct!" rises over the box, the menu folds away and the
               value settles in the box (no tick: the words and the glow say it). */
   UI.dropdown = (o) => {
@@ -451,7 +451,7 @@
     const val = box.querySelector('.v');
     const menu = H('div', { class: 'menu dd hidden', style: `left:${x}px;top:${y + h + 8}px;min-width:${w}px` }, parent);
     const list = H('div', { class: 'opts', role: 'listbox', 'aria-label': 'Choices' }, menu);
-    let resolve, isOpen = false, chosen = null, checking = false;
+    let resolve, isOpen = false, chosen = null, checking = false, reshuffle = false;
     const result = new Promise((r) => (resolve = r));
     const api = { el: box, menu, result: G.Flow.guard(result) };
     if (o.hidden) gsap.set(box, { opacity: 0 });
@@ -480,11 +480,17 @@
         if (logic.done) return;
         box.classList.add('bad');   // red, with the wrong sound, while the choice is struck out
         G.shake(box, 6);
+        /* the wrong choice is seen first: it shakes red in the list (choiceLogic) and is struck
+           out. Then the list folds away and is shuffled, so the next look is a fresh read of the
+           choices, not the same positions tried again. */
         setTimeout(() => {
           box.classList.remove('bad');
-          clearChoice(); checking = false;
-          if (kb && isOpen) { const f = live()[0]; if (f) f.focus({ preventScroll: true }); }
-        }, 520);
+          clearChoice();
+          close();
+          reshuffle = true;   // shuffled as it next opens, never while it is seen folding away
+          checking = false;
+          if (kb) box.focus({ preventScroll: true });
+        }, 900);
       }).catch(() => {});
     }
     const clearChoice = () => {
@@ -510,6 +516,15 @@
       }, 450);
     });
     const live = () => opts.filter((b) => !b.disabled && !b.classList.contains('struck'));
+    /* a new order, never the one just seen (the options array follows it, for the arrow keys) */
+    const shuffle = () => {
+      if (opts.length < 2) return;
+      const was = opts.slice();
+      do {
+        for (let i = opts.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [opts[i], opts[j]] = [opts[j], opts[i]]; }
+      } while (opts.every((b, i) => b === was[i]));
+      opts.forEach((b) => list.appendChild(b));
+    };
     const pointAtBox = () => { const r = G.rectOf(box); G.Hand.tap(r.x + r.w / 2, r.y + r.h / 2); };
     const outside = (e) => { if (!menu.contains(e.target) && !box.contains(e.target)) close(); };
     const onKey = (e) => {
@@ -524,6 +539,7 @@
     function open(byKey) {
       if (logic.done || isOpen) return;
       isOpen = true;
+      if (reshuffle) { reshuffle = false; shuffle(); }
       A.init(); A.sfx('open');
       menu.classList.remove('hidden');
       // under the box; above it only if the stage has no room below

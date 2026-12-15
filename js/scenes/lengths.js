@@ -137,7 +137,10 @@
         gsap.set(dim.g, { opacity: 1 });
         s.remove();
       }));
-    await UI.say(key, 'top', { at: [
+    /* the sum is built on the shape itself, so the line is only heard: the pill's instruction
+       is cleared rather than repeating "8 + 10 = 18 cm" beside the working */
+    UI.instr('', '');
+    await UI.say(key, 'voice', { at: [
       [a.word, () => { a.lit(); loose(s.take(0, a.from.label, a.bend)); }],
       ['plus', () => loose(s.op(1))],
       [b.word, () => { b.lit(); loose(s.take(2, b.from.label, b.bend)); }],
@@ -242,10 +245,10 @@
 
       /* 1. the left side. "Tap the glowing box, then choose a length." */
       const pL = G.boxAt(dL, BW);
-      const q1 = UI.lengthBox({ x: pL.x, y: pL.y, w: BW, options: ['6 cm', '8 cm', '10 cm'], answer: '8 cm', hints: ['hl1a'], hidden: true,
+      const q1 = UI.lengthBox({ x: pL.x, y: pL.y, w: BW, options: ['7 cm', '8 cm', '10 cm'], answer: '8 cm', hints: ['hl1a'], hidden: true,
         onWrong: () => { B.lit(d8); trace(sqOut, 0.5); } });
       only(all, [d8, d10, d6, dL]);
-      await ask(q1, dL, 'tapBox', 'glowing');
+      await ask(q1, dL, 'chooseLen', 'Choose');
       unlit(d8);
       /* why: "A square has equal sides. So this side is also 8 cm." The square is outlined in
          gold, all four sides get the same mark, and on "8" this side's answer becomes a label
@@ -263,10 +266,10 @@
       only(all, [d8, d10, d6, dL]);
       await c.wait(G.T.SHORT);
 
-      /* 2. the bottom. "Now find this length." */
-      const q2 = UI.lengthBox({ ...onArrow(dB), w: BW, options: ['10 cm', '16 cm', '18 cm'], answer: '18 cm', hints: ['hl1b'], hidden: true,
+      /* 2. the bottom. "Choose the correct missing length." */
+      const q2 = UI.lengthBox({ ...onArrow(dB), w: BW, options: ['14 cm', '16 cm', '18 cm'], answer: '18 cm', hints: ['hl1b'], hidden: true,
         onWrong: () => { B.lit(d8); B.lit(d10); } });
-      await ask(q2, dB, 'nextLen', 'this length');
+      await ask(q2, dB, 'chooseLen', 'Choose');
       /* why: "8 + 10 = 18 cm", built where the answer is: 8 and 10 fly in from their sides, fuse,
          and 18 cm comes out as the whole bottom is traced */
       unlit(d8, d10);
@@ -323,7 +326,7 @@
       /* 1. the radius */
       const at1 = { x: f.X(10.5), y: f.Y(8) - 38 };   // above the radius, clear of it and its ends
       // its menu opens upward, so the radius under the box stays in view while choosing
-      const q1 = UI.lengthBox({ ...at1, w: BW, up: true, options: ['7 cm', '14 cm', '15 cm'], answer: '7 cm', hints: ['hl2a'], hidden: true,
+      const q1 = UI.lengthBox({ ...at1, w: BW, up: true, options: ['7 cm', '7.5 cm', '8 cm'], answer: '7 cm', hints: ['hl2a'], hidden: true,
         onWrong: () => { B.lit(d14); trace(diam, 0.4); } });
       only(all, [d15, d14, dR]);
       // "This dashed line is the radius. Choose its length." The radius is picked out on its name
@@ -350,9 +353,9 @@
 
       /* 2. the height of the rectangle. "Now find this length." */
       const pH = G.boxAt(dH, BW);
-      const q2 = UI.lengthBox({ x: pH.x, y: pH.y, w: BW, options: ['15 cm', '8 cm', '1 cm'], answer: '8 cm', hints: ['hl2b'], hidden: true,
+      const q2 = UI.lengthBox({ x: pH.x, y: pH.y, w: BW, options: ['14 cm', '8 cm', '7 cm'], answer: '8 cm', hints: ['hl2b'], hidden: true,
         onWrong: () => B.lit(d15, true, G.EDGE.height) });
-      await ask(q2, dH, 'nextLen', 'this length');
+      await ask(q2, dH, 'chooseLen', 'Choose');
       /* why: "The semicircle is 7 cm tall. 15 − 7 = 8 cm" */
       unlit(d15);
       const up = f.radius('up', 7, 8, 7, 90, COL.gold, { dot: '#FFBE45' });
@@ -415,10 +418,10 @@
 
       /* 1. the height of the triangle */
       const pT = G.boxAt(dT, BW);
-      const q1 = UI.lengthBox({ x: pT.x, y: pT.y, w: BW, options: ['16 cm', '10 cm', '6 cm'], answer: '6 cm', hints: ['hl3a'], hidden: true,
+      const q1 = UI.lengthBox({ x: pT.x, y: pT.y, w: BW, options: ['6 cm', '8 cm', '10 cm'], answer: '6 cm', hints: ['hl3a'], hidden: true,
         onWrong: () => { B.lit(d16); B.lit(d10); } });
       only(all, [d16, d10, d8, th, dT]);
-      await ask(q1, dT, 'tapBox', 'glowing');
+      await ask(q1, dT, 'chooseLen', 'Choose');
       /* why: "16 − 10 = 6 cm" */
       unlit(d16, d10);
       await UI.say('l3a', 'top', { at: [
@@ -486,9 +489,9 @@
       await c.wait(G.T.SHORT);
 
       /* 2. the bottom, now seen as its two parts. "Now find this length." */
-      const q2 = UI.lengthBox({ ...onArrow(dB), w: BW, options: ['18 cm', '10 cm', '24 cm'], answer: '18 cm', hints: ['hl3b'], hidden: true,
+      const q2 = UI.lengthBox({ ...onArrow(dB), w: BW, options: ['18 cm', '16 cm', '20 cm'], answer: '18 cm', hints: ['hl3b'], hidden: true,
         onWrong: () => { B.lit(sq10, true, COL.gold); B.lit(seg8); } });
-      await ask(q2, dB, 'nextLen', 'this length');
+      await ask(q2, dB, 'chooseLen', 'Choose');
       /* why: "10 + 8 = 18 cm", built where the answer is: each number flies from its own part of
          the bottom (10 in the square's gold, 8 in the rectangle's cyan), and as they fuse the
          whole bottom is traced as one 18 cm side */
@@ -590,10 +593,10 @@
       await blanks;
 
       /* 1. the length of the lawn */
-      const q1 = UI.lengthBox({ x: dIL.ax, y: dIL.ay - 30, w: BW, options: ['18 m', '22 m', '16 m'], answer: '16 m', hints: ['hl4a'], hidden: true,
+      const q1 = UI.lengthBox({ x: dIL.ax, y: dIL.ay - 30, w: BW, options: ['18 m', '20 m', '16 m'], answer: '16 m', hints: ['hl4a'], hidden: true,
         onWrong: () => { B.lit(d20); G.go(bandsLR, { opacity: 1, duration: 0.3, yoyo: true, repeat: 3 }); } });
       only(all, [d20, d14, pw, pwl, cap, dIL]);
-      await ask(q1, dIL, 'tapBox', 'glowing');
+      await ask(q1, dIL, 'chooseLen', 'Choose');
       /* why: "The path is 2 m wide on both sides. 20 − 2 − 2 = 16 m" */
       unlit(d20);
       await UI.say('l4a', 'top', { at: [
@@ -614,9 +617,9 @@
       /* 2. the width of the lawn. "Now find this length." */
       const pIW = G.boxAt(dIW, BW);
       pIW.y -= 34;   // a little up the arrow, clear of the first box
-      const q2 = UI.lengthBox({ x: pIW.x, y: pIW.y, w: BW, options: ['10 m', '14 m', '12 m'], answer: '10 m', hints: ['hl4b'], hidden: true,
+      const q2 = UI.lengthBox({ x: pIW.x, y: pIW.y, w: BW, options: ['10 m', '12 m', '11 m'], answer: '10 m', hints: ['hl4b'], hidden: true,
         onWrong: () => { B.lit(d14); G.go(bandsTB, { opacity: 1, duration: 0.3, yoyo: true, repeat: 3 }); } });
-      await ask(q2, dIW, 'nextLen', 'this length');
+      await ask(q2, dIW, 'chooseLen', 'Choose');
       /* why: "Remove the path at the top and bottom. 14 − 2 − 2 = 10 m" */
       unlit(d14);
       await UI.say('l4b', 'top', { at: [
@@ -669,10 +672,16 @@
 
       /* 1. the big radius */
       const at1 = { x: 884, y: 262 }, at2 = { x: 636, y: 456 };
-      const q1 = UI.lengthBox({ ...at1, w: BW, options: ['28 cm', '14 cm', '56 cm'], answer: '14 cm', hints: ['hl5a'], hidden: true,
-        onWrong: () => { B.lit(d28); trace(diam, 0.5); } });
+      /* while a length is asked, only that line is bright: it glows gold, and every other length
+         fades back (still readable). A wrong answer brings back the length that helps. */
+      const asking = (m, on) => m.g.classList.toggle('asking', on);
+      const q1 = UI.lengthBox({ ...at1, w: BW, options: ['18 cm', '14 cm', '16 cm'], answer: '14 cm', hints: ['hl5a'], hidden: true,
+        onWrong: () => { G.go(d28.g, { opacity: 1, duration: 0.3 }); B.lit(d28); trace(diam, 0.5); } });
+      only(all, [rO]);
+      asking(rO, true);
+      await ask(q1, rO, 'chooseLen', 'Choose', [], { f, at: at1 });
+      asking(rO, false);
       only(all, [d28, t4, t4l, rO]);
-      await ask(q1, rO, 'tapBox', 'glowing', [], { f, at: at1 });
       /* why: "The radius is half the diameter. 28 ÷ 2 = 14 cm" */
       unlit(d28);
       const mid = f.ticks('mid', [0, -0.6], [0, 0.6]);
@@ -692,10 +701,15 @@
       only(all);
       await c.wait(G.T.SHORT);
 
-      /* 2. the small radius. "Now find this length." */
-      const q2 = UI.lengthBox({ ...at2, w: BW, options: ['18 cm', '24 cm', '10 cm'], answer: '10 cm', hints: ['hl5b'], hidden: true,
-        onWrong: () => { loose(B.pulse(t4l)); } });
-      await ask(q2, rI, 'nextLen', 'this length', [], { f, at: at2 });
+      /* 2. the small radius. "Choose the correct missing length." */
+      const q2 = UI.lengthBox({ ...at2, w: BW, options: ['14 cm', '12 cm', '10 cm'], answer: '10 cm', hints: ['hl5b'], hidden: true,
+        onWrong: () => { G.go([t4.g, t4l, rO.g, q1.label], { opacity: 1, duration: 0.3 }); loose(B.pulse(t4l)); } });
+      only(all, [rI]);
+      G.go(q1.label, { opacity: 0.28, duration: 0.4 });   // the big radius's answer fades with its line
+      asking(rI, true);
+      await ask(q2, rI, 'chooseLen', 'Choose', [], { f, at: at2 });
+      asking(rI, false);
+      G.go(q1.label, { opacity: 1, duration: 0.3 });
       /* why: along the big radius, 4 cm is ring and the rest is the small radius.
          "Take away the 4 cm ring. 14 − 4 = 10 cm" */
       const a = Math.PI / 6;

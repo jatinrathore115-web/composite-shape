@@ -503,22 +503,7 @@
       ] });
       await c.wait(G.T.LOOK);
 
-      /* Explain it: "Why do both methods give the same total area?" The two ways and their
-         totals stay in view; a tap on a reason between them answers.
-         A wrong answer brings a clue on the figures (their pieces flash: different pieces,
-         the same L-shape); the right one is said back and both outlines glow. */
-      const flashPieces = () => [L, R].forEach((f) => Object.values(f.parts).forEach((p, i) => {
-        loose(B.tint(p, p.own, 0.3));
-        G.go(p.g, { opacity: 0.45, duration: 0.25, yoyo: true, repeat: 1, delay: i * 0.3 });
-      }));
-      await UI.say('whySame', 'top');
-      const why = UI.bigChoices({ x: 462, y: 172, gap: 72, cls: 'why', id: 'why', skill: 'explain',
-        options: ['Both ways use the same rectangles.', 'The two cut lines are the same length.', 'Both cover the same L-shape, with no gaps or overlaps.'],
-        answer: 'Both cover the same L-shape, with no gaps or overlaps.',
-        hints: ['whyHint1', 'whyHint2'], onWrong: flashPieces });
-      await why.result;
-      G.go(why.btns.filter((b) => !b.classList.contains('right')), { opacity: 0.2, duration: 0.4 });   // the right reason stays
-      await UI.say('whyRight', 'top', { at: [['same L-shape', () => [L, R].forEach((f) => loose(G.outlineGlow(f)))]] });
+      /* (no "why" question here: the two totals and the = between them already show it) */
       await c.wait(G.T.BEAT);
       await UI.next();
     },
@@ -635,6 +620,41 @@
         ['217', () => loose(combine())],
       ] });
       await c.wait(G.T.BEAT);
+      await UI.next();
+    },
+  });
+
+  /* ---------------- Summary ----------------
+     What the lesson taught, as four steps the learner can use on any composite shape. Each card
+     is a picture and one short sentence; it comes in and lights as Swifty says it (the line is
+     heard, not repeated in the box: the card is the text), and the one before it steps back.
+     At the end all four stay up together, so the whole method is seen at once. The rule "add
+     joined, subtract removed" is the completion screen's, so it is not repeated here. */
+  const SUMMARY_ICONS = {
+    join: '<rect x="6" y="14" width="22" height="22" rx="2" fill="#4A9BF0"/><rect x="28" y="20" width="26" height="16" rx="2" fill="#9B6BF0"/>',
+    len: '<path d="M8 12h18v10h28v16H8z" fill="#4A9BF0"/><path d="M8 44h46" stroke="#FFBE45" stroke-width="3" stroke-linecap="round"/><text x="31" y="56" fill="#FFBE45" font-size="11" font-weight="800" text-anchor="middle">?</text>',
+    split: '<path d="M8 12h18v10h28v16H8z" fill="#4A9BF0"/><path d="M26 22v16" stroke="#FFFFFF" stroke-width="2.5" stroke-dasharray="4 3"/>',
+    same: '<path d="M4 18h10v6h12v10H4z" fill="#9B6BF0"/><path d="M36 18h10v6h12v10H36z" fill="#4A9BF0"/><text x="31" y="32" fill="#7CF2B0" font-size="14" font-weight="800" text-anchor="middle">=</text>',
+  };
+  SC.push({
+    id: 'summary', title: 'Summary',
+    async run(c) {
+      const STEPS = [['sum1', 'join'], ['sum2', 'len'], ['sum3', 'split'], ['sum4', 'same']];
+      const wrap = H('div', { class: 'summary' }, UI.layer);
+      const cards = STEPS.map(([key, ic], i) => H('div', { class: 'sum-card' }, wrap,
+        `<span class="sum-n">${i + 1}</span><svg class="sum-ic" viewBox="0 0 62 62" aria-hidden="true">${SUMMARY_ICONS[ic]}</svg><span class="sum-t">${G.VO.text(key)}</span>`));
+      gsap.set(cards, { opacity: 0 });
+      await UI.say('sumTitle', 'top');
+      for (const [i, el] of cards.entries()) {
+        const show = () => {
+          cards.forEach((x) => x.classList.toggle('lit', x === el));
+          G.goFrom(el, { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.45, ease: 'power3.out' });
+        };
+        if (i === 0) show();
+        await UI.say(STEPS[i][0], 'voice', { at: i ? [[G.VO.text(STEPS[i][0]).split(' ')[0], show]] : [] });
+        await c.wait(G.T.SHORT);
+      }
+      cards.forEach((x) => x.classList.remove('lit'));
       await UI.next('Finish');
     },
   });

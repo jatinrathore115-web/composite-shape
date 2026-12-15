@@ -350,3 +350,47 @@ Checks after these changes: full lesson 19/19 (38/38, no errors); stress 8/8; ma
 | Maths | PASS 239 |
 
 **Not verified:** an initial font load on a slow real network (headless loads them fast), and a real phone or tablet.
+
+
+## Start screen: new thumbnail artwork
+
+The start screen now uses the thumbnail artwork (`start thumbnail.png`) as its backdrop, saved as `assets/start/thumbnail.jpg` (1672 × 941, the same size as before).
+
+| Kept as it was | Changed |
+|---|---|
+| The Play button: picture, size, position, hover and pressed looks, entrance and breathing | Backdrop: `plate.jpg` → `thumbnail.jpg` (also in the preload link) |
+| The five floating shapes: pictures, positions, entrance, bobbing and the fusion on Play | The moon and lantern glows moved onto the new moon (1413, 110) and lanterns (140, 455) and (1528, 455) |
+| Fireflies, sounds, timings | The platform's rays, glow ring, ripple and flare moved onto the new platform's ring (centre 840, 664, 550 × 48), resized, and blended with screen so they only add light |
+| | The old title's underline glow and shine were removed, because the new artwork has a different title. `plate.jpg`, `title-glow.png` and `title-shine.png` are left in place but unused |
+
+**Checked:** the start screen after its entrance (headless Edge, screenshot), no errors; pressing Play starts the lesson (`intro`) and hides the start screen.
+
+
+## Missing-length questions: shorter instruction, new distractor
+
+- The instruction on all four missing-length screens is now "Choose the correct missing length." (new line `chooseLen`). It replaces "Tap the glowing box, then choose a length." The answer box now appears on "Choose", the first word, so it is ready before the line ends. The old `tapBox` line and its clip are kept but no longer used. The new line has no recording yet, so the browser voice says it.
+- First length question (len1): the options are now 7 cm, 8 cm, 10 cm (was 6 cm, 8 cm, 10 cm). A wrong pick of 7 cm gets the screen's hint, "Look at the square. All its sides are equal." 10 cm still gets "That is the rectangle's side. Look at the square."
+- "Now find this length." is replaced by "Choose the correct missing length." on every second length question (len1 to len4), so all missing-length questions use one instruction.
+- Second length question (len1, the bottom): options 14 cm, 16 cm, 18 cm (was 10 cm, 16 cm, 18 cm). A wrong pick gets "Add the two lengths along the top."
+- The sums built on the shape ("8 + 10 = 18 cm" in len1, "10 + 8 = 18 cm" in len3) are no longer written in Swifty's box: the line is only heard, the box is cleared, and the sum is built where the answer goes.
+- Radius question (len2): options 7 cm, 7.5 cm, 8 cm (was 7 cm, 14 cm, 15 cm). New replies: 7.5 cm, "That is half the total height. The radius is half the bottom width."; 8 cm, "That is the height of the rectangle part. The radius is half the bottom width."
+- Side height (len2): options 14 cm, 8 cm, 7 cm (was 15 cm, 8 cm, 1 cm). 14 cm gets "Take away the semicircle's height, the radius, not the width."; 7 cm gets the new "That is the radius. Take it away from the total height."
+- The new lines have no recordings yet, so the browser voice says them.
+- Roof height (len3): options 6 cm, 8 cm, 10 cm (was 16 cm, 10 cm, 6 cm). 8 cm gets the new "8 cm is the rectangle’s width. Take 10 cm away from the total height."; 10 cm still gets "That is the square’s side. The roof sits above it."
+- Bottom length (len3): options 18 cm, 16 cm, 20 cm (was 18 cm, 10 cm, 24 cm). A wrong pick gets "Add the bottom of the square and the 8 cm."
+- Lawn length (len4): options 18 m, 20 m, 16 m (was 18 m, 22 m, 16 m). 20 m gets the new "That is the outer length. The path is on the left and right too."; 18 m still gets "The path is on both sides. Take its width off twice."
+- Lawn width (len4): options 10 m, 12 m, 11 m (was 10 m, 14 m, 12 m). 12 m still gets "The path is on both sides. Take its width off twice."; 11 m gets the screen's hint, "The path is also at the top and the bottom."
+- Big radius (len5): options 18 cm, 14 cm, 16 cm (was 28 cm, 14 cm, 56 cm). 18 cm gets the new "That adds the ring’s width. The big radius is half of 28 cm."; 16 cm gets the screen's hint, "The radius is half of the diameter."
+- Ring (len5): while a radius is asked, only that radius is bright. It is drawn bolder in glowing gold, and the other lengths (28 cm, 4 cm, the other radius and its answer) fade back to 28 %, still readable. A wrong answer brings back the length that helps (28 cm for the big radius; 4 cm and 14 cm for the small one). After the answer, the lengths the explanation uses come back.
+- Small radius (len5): options 14 cm, 12 cm, 10 cm (was 18 cm, 24 cm, 10 cm). 14 cm gets the new "That is the big radius. Take the 4 cm ring away from it."; 12 cm gets the screen's hint, "The ring is 4 cm thick. Take it away from the big radius."
+
+## Two ways, summary screen, shuffled choices
+
+- **Two ways (twoWays):** the "Why do both methods give the same total area?" question and its three reasons are removed. The two totals and the = between them already show it, and Swifty says "Both ways give the same area!" The progress skill "Explain the method" is removed with it. The lines `whySame`, `whyRight`, `whyHint1` and `whyHint2` are kept but no longer used.
+- **New summary screen (summary),** after the final challenge and before "Fusion Complete!". Swifty says "Let’s sum up what we learnt." Then four step cards come in one at a time, each lit as it is said, and all four stay up at the end:
+  1. A composite shape is made by joining simple shapes, or by removing one shape from another.
+  2. Use the lengths you know to find the missing lengths.
+  3. Split the shape into simple shapes, and find the area of each part.
+  4. Any way you split the shape, the total area stays the same.
+  Each card has a small picture. The cards are the text, so the lines are only heard (browser voice: no recordings yet). "Add joined, subtract removed" stays on the completion screen, so it is not repeated. The lesson now has 20 screens.
+- **Dropdowns, every screen:** after a wrong pick, the choice shakes red and is struck out, then the list folds away. When it is opened again, the choices are in a new order (never the order just seen). The struck-out choice stays struck out.

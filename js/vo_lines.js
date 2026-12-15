@@ -26,6 +26,11 @@ window.VO_LINES = {
 
   "findLengths":   { "text": "Find the missing lengths." },
   "tapBox":        { "text": "Tap the glowing box, then choose a length." },
+  "chooseLen":     { "text": "Choose the correct missing length." },
+  "mHalfH":        { "text": "That is half the total height. The radius is half the bottom width." },
+  "mRectH":        { "text": "That is the height of the rectangle part. The radius is half the bottom width." },
+  "mRectW":        { "text": "8 cm is the rectangle’s width. Take 10 cm away from the total height." },
+  "mRadOnly":      { "text": "That is the radius. Take it away from the total height." },
   "nextLen":       { "text": "Now find this length." },
   "l1a":           { "text": "A square has equal sides, so this side is also 8 cm.", "say": "A square has equal sides. So this side is also 8 centimeters." },
   "l1b":           { "text": "8 + 10 = 18 cm", "say": "8 plus 10 equals 18 centimeters." },
@@ -134,6 +139,11 @@ window.VO_LINES = {
   "hFinal1":       { "text": "Add the area of the parallelogram and the area of the semicircle.", "say": "Add the area of the parallelogram, and the area of the semicircle." },
   "hFinal2":       { "text": "Parallelogram = base × height.  Semicircle = ½ × π × 7 × 7", "say": "Parallelogram is base times height. Semicircle is half, times pi, times 7, times 7." },
 
+  "sumTitle":      { "text": "Let’s sum up what we learnt." },
+  "sum1":          { "text": "A composite shape is made by joining simple shapes, or by removing one shape from another." },
+  "sum2":          { "text": "Use the lengths you know to find the missing lengths." },
+  "sum3":          { "text": "Split the shape into simple shapes, and find the area of each part." },
+  "sum4":          { "text": "Any way you split the shape, the total area stays the same." },
   "complete":      { "text": "Fusion Complete!", "say": "Fusion complete! You can now find the area of composite shapes." },
   "takeaway":      { "text": "Add the areas of joined shapes. Subtract the areas of removed shapes.", "say": "Remember. Add the areas of joined shapes. Subtract the area of removed shapes." },
 
@@ -159,6 +169,9 @@ window.VO_LINES = {
   "mSqSide":       { "text": "That is the square’s side. The roof sits above it.", "say": "That is the square's side. The roof sits above it." },
   "mOneSide":      { "text": "The path is on both sides. Take its width off twice." },
   "mPathAdd":      { "text": "The lawn is inside the path, so it is shorter." },
+  "mOuterLen":     { "text": "That is the outer length. The path is on the left and right too." },
+  "mRingOut":      { "text": "That adds the ring’s width. The big radius is half of 28 cm.", "say": "That adds the ring’s width. The big radius is half of 28 centimeters." },
+  "mRingBig":      { "text": "That is the big radius. Take the 4 cm ring away from it.", "say": "That is the big radius. Take the 4 centimeter ring away from it." },
   "mOuter":        { "text": "That is the outer width. The path is at the top and bottom too." },
   "mRingAdd":      { "text": "The small circle is inside, so its radius is shorter." },
   "mRingDiam":     { "text": "Start from the big radius, not the diameter." },

@@ -10,24 +10,24 @@ window.MISCON = (function () {
   const rect = (p, s) => ({ [p]: perim, [s]: sum });
   return {
     len1: {
-      '8 cm': { '6 cm': 'mRectSide', '10 cm': 'mRectSide' },
-      '18 cm': { '10 cm': 'mOnePartLen', '16 cm': 'hl1b' },
+      '8 cm': { '7 cm': 'hl1a', '10 cm': 'mRectSide' },
+      '18 cm': { '14 cm': 'hl1b', '16 cm': 'hl1b' },
     },
     len2: {
-      '7 cm': { '14 cm': 'mDiam', '15 cm': 'mNotHeight' },
-      '8 cm': { '15 cm': 'mTotalHUp', '1 cm': 'mNotWidth' },
+      '7 cm': { '7.5 cm': 'mHalfH', '8 cm': 'mRectH' },
+      '8 cm': { '14 cm': 'mNotWidth', '7 cm': 'mRadOnly' },
     },
     len3: {
-      '6 cm': { '16 cm': 'mTotalHDown', '10 cm': 'mSqSide' },
-      '18 cm': { '10 cm': 'mOnePartLen', '24 cm': 'hl3b' },
+      '6 cm': { '8 cm': 'mRectW', '10 cm': 'mSqSide' },
+      '18 cm': { '16 cm': 'hl3b', '20 cm': 'hl3b' },
     },
     len4: {
-      '16 m': { '18 m': 'mOneSide', '22 m': 'mPathAdd' },
-      '10 m': { '12 m': 'mOneSide', '14 m': 'mOuter' },
+      '16 m': { '18 m': 'mOneSide', '20 m': 'mOuterLen' },
+      '10 m': { '12 m': 'mOneSide', '11 m': 'hl4b' },
     },
     len5: {
-      '14 cm': { '28 cm': 'mDiam', '56 cm': 'mDiamDouble' },
-      '10 cm': { '18 cm': 'mRingAdd', '24 cm': 'mRingDiam' },
+      '14 cm': { '18 cm': 'mRingOut', '16 cm': 'hl5a' },
+      '10 cm': { '14 cm': 'mRingBig', '12 cm': 'hl5b' },
     },
     area1: {
       '64 cm²': rect('32 cm²', '16 cm²'),

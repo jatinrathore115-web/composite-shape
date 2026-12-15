@@ -145,7 +145,7 @@ They are all missing from `assets/vo/manifest.json` too. `tools/make_vo.py` and 
 | key | caption (text) | spoken (say, if different) | clip | suggested spoken rewrite |
 |---|---|---|---|---|
 | `findLengths` | Find the missing lengths. |  | yes |  |
-| `tapBox` | Tap the glowing box, then choose a length. |  | yes |  |
+| `chooseLen` | Choose the correct missing length. |  | no (browser voice) |  |
 | *`hl1a` | Look at the square. All its sides are equal. |  | yes |  |
 | `l1a` | A square has equal sides, so this side is also 8 cm. | A square has equal sides. So this side is also 8 centimeters. | yes |  |
 | `nextLen` | Now find this length. |  | yes |  |
@@ -173,7 +173,7 @@ They are all missing from `assets/vo/manifest.json` too. `tools/make_vo.py` and 
 |---|---|---|---|---|
 | `lookShape` | Look at this composite shape. |  | yes | (the figure is drawn from "this"; len5 opens the same way) |
 | `findLengths` | Find the missing lengths. |  | yes |  |
-| `tapBox` | Tap the glowing box, then choose a length. |  | yes |  |
+| `chooseLen` | Choose the correct missing length. |  | no (browser voice) |  |
 | *`hl3a` | Take the 10 cm away from the total height. | Take the 10 centimeters away from the total height. | yes |  |
 | `l3a` | 16 − 10 = 6 cm | 16 minus 10 equals 6 centimeters. | yes |  |
 | `l3sq` | The lower-left part is a square, so its bottom side is also 10 cm. | The lower left part is a square. So its bottom side is also 10 centimeters. | yes |  |
@@ -198,7 +198,7 @@ The learner takes the inner rectangle out (drag, tap or Enter) before the defini
 | key | caption (text) | spoken (say, if different) | clip | suggested spoken rewrite |
 |---|---|---|---|---|
 | `findLengths` | Find the missing lengths. |  | yes |  |
-| `tapBox` | Tap the glowing box, then choose a length. |  | yes |  |
+| `chooseLen` | Choose the correct missing length. |  | no (browser voice) |  |
 | *`hl4a` | The path is 2 m wide on the left and on the right. | The path is 2 meters wide on the left, and on the right. | yes |  |
 | `l4a` | The path is 2 m wide on both sides. 20 − 2 − 2 = 16 m | The path is 2 meters wide on both sides. 20 minus 2 minus 2 equals 16 meters. | yes |  |
 | `nextLen` | Now find this length. |  | yes |  |
@@ -210,7 +210,7 @@ The learner takes the inner rectangle out (drag, tap or Enter) before the defini
 | key | caption (text) | spoken (say, if different) | clip | suggested spoken rewrite |
 |---|---|---|---|---|
 | `findLengths` | Find the missing lengths. |  | yes |  |
-| `tapBox` | Tap the glowing box, then choose a length. |  | yes |  |
+| `chooseLen` | Choose the correct missing length. |  | no (browser voice) |  |
 | *`hl5a` | The radius is half of the diameter. |  | yes |  |
 | `l5a` | The radius is half the diameter. 28 ÷ 2 = 14 cm | The radius is half the diameter. 28 divided by 2 is 14 centimeters. | yes |  |
 | `nextLen` | Now find this length. |  | yes |  |

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#120A33">
-<link rel="preload" as="image" href="assets/start/plate.jpg">
+<link rel="preload" as="image" href="assets/start/thumbnail.jpg">
 <link rel="preload" as="image" href="assets/background.jpg">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230E2347'/%3E%3Cpath d='M7 8h8v8h10v8H7z' fill='%2338D9ED'/%3E%3C/svg%3E">
 <title>Shape Fusion — Area of Composite Shapes</title>
@@ -62,12 +62,12 @@
       </div>
     </div>
 
-    <!-- Start screen: the approved artwork, rebuilt in layers by tools/make_start_assets.py.
-         main.js adds the glows, shapes and fireflies between the plate and the Play button. -->
+    <!-- Start screen: the thumbnail artwork as the backdrop.
+         main.js adds the glows, shapes and fireflies between it and the Play button. -->
     <section id="start" aria-label="Start screen">
       <h1 class="sr-only">Area of Composite Shapes</h1>
       <div id="startScene">
-        <img class="st-plate" src="assets/start/plate.jpg" alt="" draggable="false">
+        <img class="st-plate" src="assets/start/thumbnail.jpg" alt="" draggable="false">
         <button id="btnPlay" aria-label="Play">
           <span class="pulse" aria-hidden="true"></span>
           <span class="bp">

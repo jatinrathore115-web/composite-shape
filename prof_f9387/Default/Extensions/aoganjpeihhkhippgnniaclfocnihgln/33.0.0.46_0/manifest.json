@@ -1,0 +1,46 @@
+{
+   "action": {
+      "default_icon": {
+         "16": "icons/icon16.png",
+         "32": "icons/icon32.png",
+         "64": "icons/icon64.png"
+      },
+      "default_popup": "popup.html",
+      "default_title": "__MSG_extName__"
+   },
+   "background": {
+      "service_worker": "main.js"
+   },
+   "content_scripts": [ {
+      "all_frames": true,
+      "js": [ "scripts/content-script/main.js" ],
+      "matches": [ "\u003Call_urls>" ],
+      "run_at": "document_start"
+   } ],
+   "default_locale": "en",
+   "description": "__MSG_extDescription__",
+   "externally_connectable": {
+      "ids": [  ],
+      "matches": [  ]
+   },
+   "host_permissions": [ "\u003Call_urls>" ],
+   "icons": {
+      "128": "icons/icon128.png",
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png"
+   },
+   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAs31bxCKfoP1WXZEWNOmjLWiwvRmmbowGxCc88sLfXpp4lUKwyMI3ibDLUYvElhLiVyqIBhZl4qGthmwAORqlyH9FK7vjAOJYiQNfBZMVozK9/d5VSBzxJnaunADbDzoep9wggYSTzcW5DZyznhkE8/0lJgL7p8AIEjxQdO56EAsNO09D91W9brtn9qNE8oG2jDwjNol2kRSyZqQiygZ/c1SaNSmU2ebtp0jNXdb/U8w7u11E5Arlx1DuI6vDoffAwW8M0dYJr6OxbyXOkTEkX/2SsnJW+JAeby0lj6QUtxQIbpyyP3Eoh3nXnPXIizZmub62lk9JH4ih5/Onkln9awIDAQAB",
+   "manifest_version": 3,
+   "name": "__MSG_extName__",
+   "options_ui": {
+      "open_in_tab": false,
+      "page": "options.html"
+   },
+   "permissions": [ "alarms", "webRequest", "webRequestBlocking", "tabs", "nativeMessaging", "storage", "downloads", "contextMenus", "history", "unlimitedStorage" ],
+   "update_url": "https://edge.microsoft.com/extensionwebstorebase/v1/crx",
+   "version": "33.0.0.46",
+   "web_accessible_resources": [ {
+      "matches": [ "\u003Call_urls>", "file:///*" ],
+      "resources": [ "blocked-page.html", "blocked-file-page.html", "external-app-link-page-v1.html", "icons/ip16.png", "HPSimplified_Lt.ttf", "scripts/external-app/main.js", "scripts/external-app/external-app-link-checker.js" ]
+   } ]
+}

@@ -241,66 +241,32 @@
     id: 'formulas', title: 'Area formulas',
     async run(c) {
       const RM = G.reduced;
-      const groups = [];
-      await UI.say('shapeAreas', 'top');
-      await c.wait(G.T.SHORT);
+      /* all five shapes on one screen at once: each builds in its own column, left to right
+         120 ms apart, while Swifty says "Each shape and its area". Each column reads top to
+         bottom: shape, marks, name, formula card. */
+      const groups = SHOWCASE.map(([id, col]) => Object.assign(new Group(c.board, byId(id), col), { id }));
+      const row = groups.slice().sort((a, b) => a.col - b.col);
+      row.forEach((w) => w.set({ x: FS.slotX(w.col), y: FS.slotY, k: RM ? 1 : 0.9, o: RM ? 1 : 0, glow: 0 }));
+      const gap = (t) => (t > 0 ? G.to({}, { duration: t }) : Promise.resolve());
+      const said = loose(UI.say('shapeAreas', 'top'));
+      G.Audio.sfx('draw', { dur: 0.8 });
+      const build = (w, n) => (async () => {
+        await gap(RM ? 0 : n * 0.12);
+        const grow = RM ? null : w.to({ o: 1, k: 1, glow: 0.4 }, 0.5, 'back.out(1.4)');
+        await B.draw(w.f.outlineEl, 0.45);
+        await Promise.all([B.pour(w.p, 0.35), grow]);
+        await drawMarks(SUMMARY[w.id].flatMap(([, make]) => make(w.f, w.p)));
+        await G.fromTo(w.name, { opacity: 0, y: RM ? 0 : 8 }, { opacity: 1, y: 0, duration: 0.3, ease: 'power3.out' });
+        await G.fromTo(w.card, { opacity: 0, y: RM ? 0 : 12 }, { opacity: 1, y: 0, duration: 0.35, ease: 'power3.out' });
+      })();
+      await Promise.all(row.map(build));
+      G.Audio.sfx('pop');
+      await said;
 
-      for (const [id, col] of SHOWCASE) {
-        const s = byId(id), w = new Group(c.board, s, col);
-        groups.push(w);
-
-        /* entrance: grows in at the centre while its outline is traced, then the fill pours in */
-        G.Audio.sfx('draw', { dur: 0.8 });
-        if (RM) w.set({ o: 1, glow: 0.5 });
-        else w.set({ k: FS.focus.k * 0.86 });
-        const grow = RM ? null : w.to({ o: 1, k: FS.focus.k, glow: 0.5 }, 0.7, 'back.out(1.4)');
-        await B.draw(w.f.outlineEl, 0.75);
-        await Promise.all([B.pour(w.p, 0.5), grow]);
-
-        /* an observation screen: nothing to tap. The shape's outline glows once (softly, in its
-           own colour) and settles, then Swifty introduces it */
-        await w.to({ glow: 0.85 }, 0.35, 'power1.out');
-        await w.to({ glow: 0.5 }, 0.45, 'power1.inOut');
-
-        /* the line: the name on its word, each mark on its word */
-        const jobs = [];
-        let named = false;
-        const showName = () => {
-          if (named) return;
-          named = true;
-          jobs.push(G.fromTo(w.name, { opacity: 0, y: RM ? 0 : 10 }, { opacity: 1, y: 0, duration: 0.45, ease: 'power3.out' }));
-        };
-        const at = [[s.name, showName]].concat(SUMMARY[id].map(([word, make]) => [word, () => jobs.push(loose(drawMarks(make(w.f, w.p))))]));
-        await UI.say(s.vo, 'none', { at });
-        showName();
-        await Promise.all(jobs);
-
-        /* the explanation is done: the formula card slides up under it, and glows */
-        G.Audio.sfx('pop');
-        await G.fromTo(w.card, { opacity: 0, y: RM ? 0 : 18 }, { opacity: 1, y: 0, duration: 0.55, ease: 'power3.out' });
-        w.lit(true);
-        await c.wait(G.T.LOOK);
-
-        /* to its column: position, size, fade and glow in one move */
-        w.lit(false);
-        const x = FS.slotX(col), y = FS.slotY;
-        if (RM) {
-          await w.to({ o: 0 }, 0.25, 'power1.in');
-          w.set({ x, y, k: FS.rest.k, glow: FS.rest.glow });
-          await w.to({ o: FS.rest.o }, 0.3, 'power1.out');
-        } else {
-          G.Audio.sfx('fly');
-          await w.to({ x, y, ...FS.rest }, 1.0, 'power3.inOut');
-        }
-        await c.wait(G.T.SHORT);
-      }
-
-      /* the finished row: held a moment, then all five come forward together */
-      await c.wait(G.T.BEAT);
+      /* the finished row comes forward together */
       await Promise.all(groups.map((w) => w.to(FS.settle, 0.6, 'power3.inOut')));
       /* a pop from left to right, 100 ms apart (0.92 → 1.06 → 1), a cyan glow running along
          the row with it, and each card lighting with its shape */
-      const row = groups.slice().sort((a, b) => a.col - b.col);
       G.Audio.sfx('equal');
       const tl = G.tl();
       row.forEach((w, n) => {
@@ -359,11 +325,33 @@
       grp.classList.add('drag-target');
       const tdx = TX - RX0, MAG = 90;
       let near = false, joined = false;
+      /* the guide stays on until the shapes are joined, wherever the rectangle is dragged:
+         - the two sides that meet breathe gold (dim → bright, 0.8 s);
+         - a dashed gold "slot" shows where the rectangle will sit, against the square's side.
+         When the rectangle is close enough to snap, the sides hold full bright, they thicken,
+         and the slot fills a little, so the learner knows letting go will join them. */
+      const slot = S('rect', { x: TX, y: OY - 6 * u, width: 10 * u, height: 6 * u, rx: 3, class: 'join-slot' }, c.board);
+      c.board.insertBefore(slot, fr.g);
+      gsap.set(slot, { opacity: 0 });
+      let breath = null;
+      const guide = (on) => {
+        if (breath) { breath.kill(); breath = null; }
+        if (!on || joined) return;
+        if (G.reduced) { gsap.set([eS, eR], { opacity: 0.85 }); return; }
+        breath = gsap.fromTo([eS, eR], { opacity: 0.4 }, { opacity: 1, duration: 0.8, ease: 'sine.inOut', yoyo: true, repeat: -1 });
+      };
+      const guideOn = () => {
+        if (joined) return;
+        gsap.to(slot, { opacity: 1, duration: 0.4 });
+        guide(!near);
+      };
       const setNear = (v) => {
         if (v === near) return;
         near = v;
-        gsap.to([eS, eR], { opacity: v ? 1 : 0, duration: 0.2, overwrite: true });
-        if (v) G.Audio.sfx('pick');
+        slot.classList.toggle('near', v);
+        [eS, eR].forEach((e) => e.classList.toggle('join-near', v));
+        if (v) { guide(false); gsap.to([eS, eR], { opacity: 1, duration: 0.15, overwrite: true }); G.Audio.sfx('pick'); }
+        else guide(true);
       };
       const rectAt = () => ({ x: gsap.getProperty(grp, 'x') + RX0 + 130, y: gsap.getProperty(grp, 'y') + OY - 78 });
       const showDrag = () => { const p = rectAt(); G.Hand.drag(p.x, p.y, p.x - 200, p.y); };
@@ -371,6 +359,8 @@
         let dragging = false, s0, b0;
         const finish = () => {
           joined = true;
+          guide(false);
+          gsap.to(slot, { opacity: 0, duration: 0.25, onComplete: () => slot.remove() });
           grp.removeEventListener('pointerdown', down);
           grp.classList.remove('drag-target');
           G.Idle.disarm();
@@ -413,7 +403,9 @@
         G.Idle.arm(showDrag);
         if (G.auto) setTimeout(() => { near = true; finish(); }, 1800);
       }));
-      const blink = () => G.goFrom([eS, eR], { opacity: 0 }, { opacity: 1, duration: 0.3, yoyo: true, repeat: 3, ease: 'power1.inOut' });
+      // on "together" the sides flash twice, then keep breathing until the shapes are joined
+      const blink = () => G.goFrom([eS, eR], { opacity: 0 }, { opacity: 1, duration: 0.3, yoyo: true, repeat: 3, ease: 'power1.inOut' }).then(guideOn, guideOn);
+      G.Flow.onEnd(() => { joined = true; guide(false); });
       await Promise.race([dragged, UI.say('joinThem', 'top', { at: [['together', blink]] })]);
       /* "Drag the purple rectangle to the square": the rectangle lights on "purple rectangle",
          and on "square" the hand shows the move */

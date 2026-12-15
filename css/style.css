@@ -718,3 +718,22 @@ body.rm .part.take-out .part-stroke { animation: none; opacity: .85; }
 .menu.dd.side .opt { height: 40px; }
 .compact .menu.dd.side .opt { height: 48px; }
 
+
+/* compose: where the rectangle joins the square (warmup.js). The slot is a dashed gold
+   outline against the square's side; near enough to snap, it fills and the sides thicken. */
+.join-slot { fill: rgba(255,190,69,.06); stroke: #FFBE45; stroke-width: 3; stroke-dasharray: 10 8; stroke-linecap: round; pointer-events: none; transition: fill .15s, stroke-width .15s; }
+.join-slot.near { fill: rgba(255,190,69,.2); stroke-width: 4; stroke-dasharray: none; }
+.join-near { stroke-width: 9 !important; transition: stroke-width .15s; }
+
+/* lengths: the length being asked glows gold and is drawn bolder, while the others fade (lengths.js) */
+.radius.asking .dot-line { stroke: #FFBE45; stroke-width: 4; filter: drop-shadow(0 0 4px rgba(255,190,69,.85)); }
+.radius.asking .mark-under { stroke-width: 9; }
+
+/* summary (cut.js): four step cards, one under another; the one being said is lit */
+.summary { position: absolute; left: 50%; top: 150px; width: 860px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 16px; }
+.sum-card { display: flex; align-items: center; gap: 18px; padding: 14px 24px 14px 16px; border-radius: 16px; background: rgba(16,39,75,.78); border: 1.5px solid rgba(70,220,255,.22);
+  font: 600 22px/1.3 var(--fTitle); color: var(--text); transition: border-color .35s ease, box-shadow .35s ease, background .35s ease; }
+.sum-card.lit { border-color: rgba(70,220,255,.8); background: rgba(16,39,75,.94); box-shadow: 0 0 20px rgba(0,229,255,.22); }
+.sum-n { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,190,69,.18); border: 1.5px solid #FFBE45; color: #FFBE45; font: 800 18px var(--fTitle); }
+.sum-ic { flex: none; width: 62px; height: 62px; }
+.sum-t { flex: 1; }
